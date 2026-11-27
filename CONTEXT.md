@@ -51,6 +51,13 @@ _Avoid_: leg MCU, leg board, slave
 The joint angles the brain wants a leg at now, sent to that leg once per control tick (50 Hz) with a sequence number. The leg controller moves smoothly towards the newest one.
 _Avoid_: command, target (on their own)
 
+**Foot target**:
+A point in a leg's frame where the brain is asked to put that leg's foot. The brain turns it into a joint setpoint by inverse kinematics, and refuses it with an explicit error if no joint angles within the joint ranges reach it.
+_Avoid_: target (on its own), goal
+
+**Commanded foot position**:
+Where the newest joint setpoint puts the foot, by forward kinematics. Compared with the actual foot position, from the joint angles the leg reports.
+
 **Hold**:
 The leg controller's response to silence from the brain: stay at the last setpoint with torque on, until the brain explicitly says to resume.
 _Avoid_: pause, freeze

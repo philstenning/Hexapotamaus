@@ -3,6 +3,7 @@ import { Canvas } from "@react-three/fiber";
 import { useMemo } from "react";
 import { Quaternion, Vector3 } from "three";
 import { forwardKinematics, type LegGeometry, type Point3 } from "@hexapotamaus/kinematics";
+import type { JointAngles } from "@hexapotamaus/protocol";
 import type { LegReport } from "./feed-client.ts";
 import { STATE_STYLES } from "./leg-state-styles.ts";
 
@@ -10,6 +11,7 @@ const TRIPPED = "#ef4444";
 const FOOT_CONTACT = "#22d3ee";
 const SILENT = "#64748b";
 const UNTRIPPED = "#e2e8f0";
+const COMMANDED = "#facc15";
 /**
  * Roughly where the ground is in the spec's default stance, 110 mm below the femur joint.
  * Only a visual reference until the rig layout arrives (slice 12).
@@ -21,14 +23,17 @@ interface LegSceneProps {
   report: LegReport;
   /** False when the feed has dropped or the leg has gone quiet: the leg is drawn grey. */
   live: boolean;
+  /** The brain's newest setpoint for this leg, if it has sent one: drawn as a marker where it puts the foot. */
+  commanded: JointAngles | undefined;
 }
 
 /**
  * The leg in 3D, drawn with forward kinematics from its reported joint angles. The
  * leg's frame is z-up; three.js is y-up, so the scene turns it to match.
  */
-export function LegScene({ geometry, report, live }: LegSceneProps) {
+export function LegScene({ geometry, report, live, commanded }: LegSceneProps) {
   const pose = forwardKinematics(geometry, report.angles);
+  const commandedFoot = commanded && forwardKinematics(geometry, commanded).foot;
   const { switches } = report;
   const segmentColor = live ? STATE_STYLES[report.state].color : SILENT;
   const jointColor = (tripped: boolean) => (tripped ? TRIPPED : UNTRIPPED);
@@ -56,6 +61,7 @@ export function LegScene({ geometry, report, live }: LegSceneProps) {
         <Ball at={pose.femurJoint} radius={11} color={jointColor(switches.femurLimit)} />
         <Ball at={pose.tibiaJoint} radius={9} color={jointColor(switches.tibiaLimit)} />
         <Ball at={pose.foot} radius={6} color={switches.footContact ? FOOT_CONTACT : UNTRIPPED} />
+        {commandedFoot && <CommandedMarker at={commandedFoot} />}
       </group>
     </Canvas>
   );
@@ -67,6 +73,19 @@ function Ball({ at, radius, color }: { at: Point3; radius: number; color: string
     <mesh position={[at.x, at.y, at.z]}>
       <sphereGeometry args={[radius, 24, 16]} />
       <meshStandardMaterial color={color} />
+    </mesh>
+  );
+}
+
+/**
+ * Where the commanded joint angles put the foot: a wireframe sphere just bigger than the
+ * foot, so on a leg that does what it's told the foot sits inside it.
+ */
+function CommandedMarker({ at }: { at: Point3 }) {
+  return (
+    <mesh position={[at.x, at.y, at.z]}>
+      <sphereGeometry args={[10, 16, 12]} />
+      <meshBasicMaterial color={COMMANDED} wireframe />
     </mesh>
   );
 }

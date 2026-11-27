@@ -20,7 +20,7 @@ export function App({ client }: { client: FeedClient }) {
     <div className="flex h-dvh flex-col md:flex-row">
       <main className="relative min-h-0 flex-1">
         {feed.geometry && report ? (
-          <LegScene geometry={feed.geometry} report={report} live={live} />
+          <LegScene geometry={feed.geometry} report={report} live={live} commanded={feed.commanded[report.leg]} />
         ) : (
           <div className="flex h-full items-center justify-center text-slate-400">
             {feed.connection === "connected" ? "Connected. Waiting for a leg to report…" : "Waiting for the brain…"}
@@ -36,6 +36,11 @@ export function App({ client }: { client: FeedClient }) {
         report={report}
         live={live}
         ageMs={report ? now - report.receivedAt : undefined}
+        commanded={selected === undefined ? undefined : feed.commanded[selected]}
+        footTarget={selected === undefined ? undefined : feed.footTargets[selected]}
+        rejection={feed.rejection && (feed.rejection.leg === undefined || feed.rejection.leg === selected) ? feed.rejection : undefined}
+        canSetFootTarget={feed.connection === "connected" && selected !== undefined}
+        onSetFootTarget={(target) => selected !== undefined && client.setFootTarget(selected, target)}
       />
     </div>
   );

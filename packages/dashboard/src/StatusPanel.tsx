@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
-import { forwardKinematics, type LegGeometry } from "@hexapotamaus/kinematics";
-import type { LegPosition, SwitchStates } from "@hexapotamaus/protocol";
+import { useState, type FormEvent, type ReactNode } from "react";
+import type { FootTargetRejectedMessage } from "@hexapotamaus/brain/viewer-feed-messages";
+import { forwardKinematics, type LegGeometry, type Point3 } from "@hexapotamaus/kinematics";
+import type { JointAngles, LegPosition, SwitchStates } from "@hexapotamaus/protocol";
 import type { FeedConnection, LegReport } from "./feed-client.ts";
 import { STATE_STYLES } from "./leg-state-styles.ts";
 
@@ -29,9 +30,18 @@ interface StatusPanelProps {
   live: boolean;
   /** How long ago the shown status arrived. */
   ageMs: number | undefined;
+  /** The brain's newest setpoint for the shown leg. */
+  commanded: JointAngles | undefined;
+  /** The shown leg's accepted foot target. */
+  footTarget: Point3 | undefined;
+  /** Why the brain refused this viewer's newest foot target. */
+  rejection: FootTargetRejectedMessage | undefined;
+  canSetFootTarget: boolean;
+  onSetFootTarget: (target: Point3) => void;
 }
 
-export function StatusPanel({ connection, geometry, legs, selected, onSelect, report, live, ageMs }: StatusPanelProps) {
+export function StatusPanel(props: StatusPanelProps) {
+  const { connection, geometry, legs, selected, onSelect, report, live, ageMs } = props;
   const connectionLabel = CONNECTION_LABELS[connection];
   return (
     <aside className="flex w-full shrink-0 flex-col gap-5 overflow-y-auto border-t border-slate-800 bg-slate-900 p-4 text-sm md:w-80 md:border-t-0 md:border-l">
@@ -77,7 +87,15 @@ export function StatusPanel({ connection, geometry, legs, selected, onSelect, re
             </dl>
           </Section>
 
-          {geometry && <FootPosition geometry={geometry} report={report} />}
+          {geometry && <FootPosition geometry={geometry} actual={report.angles} commanded={props.commanded} />}
+
+          <FootTargetForm
+            key={report.leg}
+            footTarget={props.footTarget}
+            rejection={props.rejection}
+            enabled={props.canSetFootTarget}
+            onSubmit={props.onSetFootTarget}
+          />
 
           <Section title="Switches">
             <ul className="space-y-1">
@@ -110,15 +128,98 @@ export function StatusPanel({ connection, geometry, legs, selected, onSelect, re
   );
 }
 
-function FootPosition({ geometry, report }: { geometry: LegGeometry; report: LegReport }) {
-  const { foot } = forwardKinematics(geometry, report.angles);
+/** The foot where the leg reports it (actual) and where the brain's setpoint puts it (commanded). */
+function FootPosition({ geometry, actual, commanded }: { geometry: LegGeometry; actual: JointAngles; commanded: JointAngles | undefined }) {
+  const actualFoot = forwardKinematics(geometry, actual).foot;
+  const commandedFoot = commanded && forwardKinematics(geometry, commanded).foot;
+  const mm = (n: number | undefined) => (n === undefined ? "–" : n.toFixed(1));
   return (
-    <Section title="Foot (leg frame)">
-      <dl className="grid grid-cols-[1fr_auto] gap-y-1 font-mono tabular-nums">
-        <Row label="x" value={`${foot.x.toFixed(1)} mm`} />
-        <Row label="y" value={`${foot.y.toFixed(1)} mm`} />
-        <Row label="z" value={`${foot.z.toFixed(1)} mm`} />
-      </dl>
+    <Section title="Foot (leg frame, mm)">
+      <table className="w-full font-mono tabular-nums">
+        <thead className="text-xs text-slate-500">
+          <tr>
+            <th />
+            <th className="text-right font-normal">actual</th>
+            <th className="text-right font-normal text-yellow-300/80">commanded</th>
+          </tr>
+        </thead>
+        <tbody>
+          {(["x", "y", "z"] as const).map((axis) => (
+            <tr key={axis}>
+              <td className="text-slate-400">{axis}</td>
+              <td className="text-right">{mm(actualFoot[axis])}</td>
+              <td className="text-right">{mm(commandedFoot?.[axis])}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {commandedFoot && (
+        <p className="mt-1 text-xs text-slate-400">
+          Off by{" "}
+          {Math.hypot(actualFoot.x - commandedFoot.x, actualFoot.y - commandedFoot.y, actualFoot.z - commandedFoot.z).toFixed(2)} mm
+        </p>
+      )}
+    </Section>
+  );
+}
+
+/** The spec's default stance: the foot 80 mm out from the femur joint and 110 mm below it. */
+const DEFAULT_TARGET: Point3 = { x: 130, y: 0, z: -110 };
+
+/** Sends the brain a foot target, and shows why it refused the last one. */
+function FootTargetForm({
+  footTarget,
+  rejection,
+  enabled,
+  onSubmit,
+}: {
+  footTarget: Point3 | undefined;
+  rejection: FootTargetRejectedMessage | undefined;
+  enabled: boolean;
+  onSubmit: (target: Point3) => void;
+}) {
+  const start = footTarget ?? DEFAULT_TARGET;
+  const [fields, setFields] = useState({ x: String(start.x), y: String(start.y), z: String(start.z) });
+  const values = (["x", "y", "z"] as const).map((axis) => (fields[axis].trim() === "" ? Number.NaN : Number(fields[axis])));
+  const valid = values.every(Number.isFinite);
+
+  function submit(event: FormEvent) {
+    event.preventDefault();
+    const [x, y, z] = values as [number, number, number];
+    if (valid) onSubmit({ x, y, z });
+  }
+
+  return (
+    <Section title="Foot target">
+      <form onSubmit={submit} className="flex flex-col gap-2">
+        <div className="grid grid-cols-3 gap-1.5">
+          {(["x", "y", "z"] as const).map((axis) => (
+            <label key={axis} className="flex items-center gap-1">
+              <span className="text-slate-400">{axis}</span>
+              <input
+                type="number"
+                step="any"
+                value={fields[axis]}
+                onChange={(event) => setFields({ ...fields, [axis]: event.target.value })}
+                className="w-full min-w-0 rounded bg-slate-800 px-1.5 py-1 font-mono tabular-nums"
+              />
+            </label>
+          ))}
+        </div>
+        <button
+          type="submit"
+          disabled={!enabled || !valid}
+          className="rounded bg-yellow-400 px-2.5 py-1 font-medium text-slate-900 hover:bg-yellow-300 disabled:opacity-40"
+        >
+          Move foot
+        </button>
+        {footTarget && (
+          <p className="text-xs text-slate-400">
+            Target ({footTarget.x}, {footTarget.y}, {footTarget.z})
+          </p>
+        )}
+        {rejection && <p className="text-red-300">Refused: {rejection.message}</p>}
+      </form>
     </Section>
   );
 }

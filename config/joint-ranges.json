@@ -1,0 +1,5 @@
+{
+  "coxa": { "min": -60, "max": 60 },
+  "femur": { "min": -60, "max": 90 },
+  "tibia": { "min": 0, "max": 150 }
+}

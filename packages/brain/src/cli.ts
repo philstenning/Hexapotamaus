@@ -2,11 +2,14 @@
 // serves the viewer feed.
 //
 //   node packages/brain/src/cli.ts [--interface vcan0] [--leg 1]
-//                                  [--pose=coxa,femur,tibia] [--duration seconds] [--json]
-//                                  [--geometry config/leg-geometry.json]
+//                                  [--pose=coxa,femur,tibia | --foot=x,y,z] [--duration seconds] [--json]
+//                                  [--geometry config/leg-geometry.json] [--joint-ranges config/joint-ranges.json]
 //                                  [--feed-port 8787] [--feed-host 127.0.0.1]
 //
-// Without --pose, every joint sweeps ±20° at 1 Hz around the default stance. Without
+// Without --pose or --foot, every joint sweeps ±20° at 1 Hz around the default stance.
+// --foot aims the foot at a point in the leg's frame (mm), through inverse kinematics
+// within the joint ranges; an unreachable point is refused and nothing is sent. A
+// viewer can set a new foot target at any time, which replaces the sweep or pose. Without
 // --duration, it runs until Ctrl-C. With --json it prints every status frame as a
 // JSON line; otherwise it prints the latest status four times a second. The viewer
 // feed sends the leg geometry from --geometry; --feed-port 0 picks a free port.
@@ -14,7 +17,7 @@
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { parseLegGeometry, type LegGeometry } from "@hexapotamaus/kinematics";
+import { parseJointRanges, parseLegGeometry, type JointRanges, type LegGeometry, type Point3 } from "@hexapotamaus/kinematics";
 import {
   assertLegPosition,
   legStateName,
@@ -25,15 +28,24 @@ import {
   type LegStatus,
 } from "@hexapotamaus/protocol";
 import { socketCanProblem, openSocketCan } from "@hexapotamaus/socketcan";
-import { DEFAULT_VIEWER_FEED_PORT, startControlLoop, startStatusMonitor, startViewerFeed, type ViewerFeed } from "./index.ts";
+import {
+  DEFAULT_VIEWER_FEED_PORT,
+  UnreachableTargetError,
+  createFootTargets,
+  startControlLoop,
+  startStatusMonitor,
+  startViewerFeed,
+  type ViewerFeed,
+} from "./index.ts";
 
 const DEFAULT_GEOMETRY_FILE = fileURLToPath(new URL("../../../config/leg-geometry.json", import.meta.url));
+const DEFAULT_JOINT_RANGES_FILE = fileURLToPath(new URL("../../../config/joint-ranges.json", import.meta.url));
 
 function usage(message: string): never {
   console.error(`${message}
 usage: node packages/brain/src/cli.ts [--interface vcan0] [--leg 1]
-                                      [--pose=coxa,femur,tibia] [--duration seconds] [--json]
-                                      [--geometry config/leg-geometry.json]
+                                      [--pose=coxa,femur,tibia | --foot=x,y,z] [--duration seconds] [--json]
+                                      [--geometry config/leg-geometry.json] [--joint-ranges config/joint-ranges.json]
                                       [--feed-port ${DEFAULT_VIEWER_FEED_PORT}] [--feed-host 127.0.0.1]`);
   process.exit(2);
 }
@@ -45,9 +57,11 @@ try {
       interface: { type: "string", default: "vcan0" },
       leg: { type: "string", default: "1" },
       pose: { type: "string" },
+      foot: { type: "string" },
       duration: { type: "string" },
       json: { type: "boolean", default: false },
       geometry: { type: "string", default: DEFAULT_GEOMETRY_FILE },
+      "joint-ranges": { type: "string", default: DEFAULT_JOINT_RANGES_FILE },
       "feed-port": { type: "string", default: String(DEFAULT_VIEWER_FEED_PORT) },
       "feed-host": { type: "string", default: "127.0.0.1" },
     },
@@ -64,12 +78,24 @@ try {
   usage(`leg must be 1–6, not "${parsed.leg}"`);
 }
 
+/** Three comma-separated finite numbers, or undefined if `text` isn't that. */
+function triple(text: string): [number, number, number] | undefined {
+  const values = text.split(",").map((v) => (v.trim() === "" ? Number.NaN : Number(v)));
+  return values.length === 3 && values.every(Number.isFinite) ? (values as [number, number, number]) : undefined;
+}
+
+if (parsed.pose !== undefined && parsed.foot !== undefined) usage("give --pose or --foot, not both");
 let pose: JointAngles | undefined;
 if (parsed.pose !== undefined) {
-  const values = parsed.pose.split(",").map(Number);
-  if (values.length !== 3 || values.some((v) => !Number.isFinite(v))) usage(`bad pose "${parsed.pose}"`);
-  const [coxa, femur, tibia] = values as [number, number, number];
+  const values = triple(parsed.pose) ?? usage(`bad pose "${parsed.pose}"`);
+  const [coxa, femur, tibia] = values;
   pose = { coxa, femur, tibia };
+}
+let foot: Point3 | undefined;
+if (parsed.foot !== undefined) {
+  const values = triple(parsed.foot) ?? usage(`bad foot target "${parsed.foot}": give x,y,z in mm`);
+  const [x, y, z] = values;
+  foot = { x, y, z };
 }
 
 const durationMs = parsed.duration === undefined ? undefined : Number(parsed.duration) * 1000;
@@ -84,6 +110,26 @@ try {
 } catch (error) {
   console.error(`can't read the leg geometry from ${parsed.geometry}: ${(error as Error).message}`);
   process.exit(1);
+}
+
+let ranges: JointRanges;
+try {
+  ranges = parseJointRanges(JSON.parse(await readFile(parsed["joint-ranges"], "utf8")));
+} catch (error) {
+  console.error(`can't read the joint ranges from ${parsed["joint-ranges"]}: ${(error as Error).message}`);
+  process.exit(1);
+}
+
+const legPosition: LegPosition = leg;
+const footTargets = createFootTargets({ geometry, ranges });
+if (foot) {
+  try {
+    footTargets.set(legPosition, foot);
+  } catch (error) {
+    if (!(error instanceof UnreachableTargetError)) throw error;
+    console.error(`refusing the foot target, sending nothing: ${error.message}`);
+    process.exit(1);
+  }
 }
 
 const problem = socketCanProblem(iface);
@@ -114,22 +160,26 @@ try {
   process.exit(1);
 }
 
+const start = systemClock.now();
+/**
+ * The joint setpoint for leg `leg` at time `now`: its foot target's, else the pose or the
+ * sweep. Any other leg a viewer gives a foot target gets setpoints too.
+ */
+const setpointAt = (now: number) => footTargets.get(legPosition)?.angles ?? pose ?? sweep(now - start);
+
 const monitor = startStatusMonitor(transport);
+const loop = startControlLoop({ transport, clock: systemClock, setpoints: (now) => ({ [legPosition]: setpointAt(now), ...footTargets.setpoints() }) });
 let feed: ViewerFeed;
 try {
-  feed = await startViewerFeed({ statuses: monitor, geometry, port: feedPort, host: parsed["feed-host"] });
+  feed = await startViewerFeed({ statuses: monitor, setpoints: loop, footTargets, geometry, port: feedPort, host: parsed["feed-host"] });
 } catch (error) {
   console.error(`can't start the viewer feed: ${(error as Error).message}`);
+  loop.stop();
   transport.close();
   process.exit(1);
 }
 console.error(`viewer feed on ${feed.url}`);
 
-const start = systemClock.now();
-/** The joint setpoint for leg `leg` at time `now`. */
-const setpointAt = (now: number) => pose ?? sweep(now - start);
-const legPosition: LegPosition = leg;
-const loop = startControlLoop({ transport, clock: systemClock, setpoints: (now) => ({ [legPosition]: setpointAt(now) }) });
 
 let stopPrinting = () => {};
 if (parsed.json) {
@@ -139,7 +189,8 @@ if (parsed.json) {
     console.log(JSON.stringify({ t: Math.round(systemClock.now() - start), ...rest, state: legStateName(state) }));
   });
 } else {
-  console.error(`brain streaming setpoints to leg ${leg} on ${iface}${pose ? "" : " (±20° sweep at 1 Hz around the default stance)"}`);
+  const what = foot ? ` (foot at ${foot.x}, ${foot.y}, ${foot.z} mm)` : pose ? "" : " (±20° sweep at 1 Hz around the default stance)";
+  console.error(`brain streaming setpoints to leg ${leg} on ${iface}${what}`);
   stopPrinting = systemClock.setInterval(() => {
     const status = monitor.latest(legPosition);
     const setpoint = setpointAt(systemClock.now());

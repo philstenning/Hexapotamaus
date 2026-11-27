@@ -1,6 +1,11 @@
-import type { LegStatusMessage, ViewerFeedMessage } from "@hexapotamaus/brain/viewer-feed-messages";
-import type { LegGeometry } from "@hexapotamaus/kinematics";
-import type { LegPosition } from "@hexapotamaus/protocol";
+import type {
+  FootTargetRejectedMessage,
+  LegStatusMessage,
+  ViewerFeedMessage,
+  ViewerRequest,
+} from "@hexapotamaus/brain/viewer-feed-messages";
+import type { LegGeometry, Point3 } from "@hexapotamaus/kinematics";
+import type { JointAngles, LegPosition } from "@hexapotamaus/protocol";
 
 export type FeedConnection = "connecting" | "connected" | "disconnected" | "closed";
 
@@ -14,6 +19,12 @@ export interface FeedSnapshot {
   readonly geometry: LegGeometry | undefined;
   /** Every leg the current brain has reported. Kept while disconnected; cleared when a brain says hello. */
   readonly legs: Partial<Record<LegPosition, LegReport>>;
+  /** Each leg's newest joint setpoint from the brain: its commanded joint angles. */
+  readonly commanded: Partial<Record<LegPosition, JointAngles>>;
+  /** Each leg's foot target, from any viewer, once the brain has accepted it. */
+  readonly footTargets: Partial<Record<LegPosition, Point3>>;
+  /** Why the brain refused this viewer's newest foot target. Cleared when the brain accepts a target for that leg, from any viewer. */
+  readonly rejection: FootTargetRejectedMessage | undefined;
 }
 
 export interface FeedClient {
@@ -21,6 +32,11 @@ export interface FeedClient {
   getSnapshot(): FeedSnapshot;
   /** Calls `listener` after every change. Returns an unsubscribe function. */
   subscribe(listener: () => void): () => void;
+  /**
+   * Asks the brain to move `leg`'s foot to `target`, in the leg's frame (mm). The answer
+   * arrives in the snapshot as a foot target or a rejection. False if not connected.
+   */
+  setFootTarget(leg: LegPosition, target: Point3): boolean;
   /** Disconnects and stops reconnecting. */
   close(): void;
 }
@@ -39,7 +55,8 @@ export interface FeedClientOptions {
 export function createFeedClient(options: FeedClientOptions): FeedClient {
   const retryMs = options.retryMs ?? 1000;
   const listeners = new Set<() => void>();
-  let snapshot: FeedSnapshot = { connection: "connecting", geometry: undefined, legs: {} };
+  const fresh = { legs: {}, commanded: {}, footTargets: {}, rejection: undefined } as const;
+  let snapshot: FeedSnapshot = { connection: "connecting", geometry: undefined, ...fresh };
   let socket: WebSocket | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
@@ -52,13 +69,25 @@ export function createFeedClient(options: FeedClientOptions): FeedClient {
   function receive(message: ViewerFeedMessage): void {
     switch (message.type) {
       case "hello":
-        update({ geometry: message.geometry, legs: {} });
+        update({ geometry: message.geometry, ...fresh });
         break;
       case "legStatus": {
         const { type: _, ...status } = message;
         update({ legs: { ...snapshot.legs, [status.leg]: { ...status, receivedAt: performance.now() } } });
         break;
       }
+      case "legSetpoint":
+        update({ commanded: { ...snapshot.commanded, [message.leg]: message.angles } });
+        break;
+      case "footTarget":
+        update({
+          footTargets: { ...snapshot.footTargets, [message.leg]: message.target },
+          rejection: snapshot.rejection?.leg === message.leg ? undefined : snapshot.rejection,
+        });
+        break;
+      case "footTargetRejected":
+        update({ rejection: message });
+        break;
     }
   }
 
@@ -92,6 +121,12 @@ export function createFeedClient(options: FeedClientOptions): FeedClient {
     subscribe(listener) {
       listeners.add(listener);
       return () => listeners.delete(listener);
+    },
+    setFootTarget(leg, target) {
+      if (socket?.readyState !== WebSocket.OPEN) return false;
+      const request: ViewerRequest = { type: "setFootTarget", leg, target };
+      socket.send(JSON.stringify(request));
+      return true;
     },
     close() {
       if (closed) return;

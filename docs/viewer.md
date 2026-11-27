@@ -23,6 +23,10 @@ Open http://localhost:5173. From Windows, WSL forwards `localhost`, so the same 
 - The leg, coloured by state: green Ready, amber Hold, red Fault, violet Uncalibrated. A tripped limit switch turns its joint red; foot contact turns the foot cyan.
 - Grey when the brain is away or the leg has sent no status for 200 ms. The panel says which.
 - With more than one leg reporting, buttons choose which to draw.
+- The commanded foot: a yellow wireframe ball where the brain's newest setpoint puts the foot, through forward kinematics. On the error-free simulated leg, the foot sits inside it. The panel lists the actual and commanded foot positions and how far apart they are.
+- A foot target form. **Move foot** asks the brain to move the shown leg's foot to x, y, z in the leg frame ([kinematics.md](kinematics.md)). The brain solves inverse kinematics and streams the joint angles, replacing the sweep or pose it started with. If the target is unreachable, the panel shows why, and the leg stays where it was.
+
+`pnpm brain --foot=130,0,-110` starts with a foot target instead of the sweep. An unreachable `--foot` stops the brain before it sends anything. `--joint-ranges file.json` changes the joint ranges inverse kinematics keeps to.
 
 ## The feed
 
@@ -46,4 +50,16 @@ Then one `legStatus` for every status frame the brain receives, about 50 a secon
 }
 ```
 
-The feed only reports. The viewer can't send the brain anything yet.
+And one `legSetpoint` for every joint setpoint the brain sends: the commanded joint angles, at full precision.
+
+```json
+{ "type": "legSetpoint", "leg": 1, "angles": { "coxa": 7.4127, "femur": 21.0384, "tibia": 104.3319 } }
+```
+
+A viewer can ask for a foot target:
+
+```json
+{ "type": "setFootTarget", "leg": 1, "target": { "x": 130, "y": 0, "z": -110 } }
+```
+
+If the brain accepts it, every viewer gets a `footTarget` with the target and its joint angles. If not, only the viewer that asked gets a `footTargetRejected` with a `reason` (an inverse kinematics error, `invalidRequest` or `notTakingTargets`) and a `message`, and nothing is sent to the leg.

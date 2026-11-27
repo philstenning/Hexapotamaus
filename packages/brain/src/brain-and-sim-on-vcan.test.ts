@@ -2,7 +2,9 @@ import { spawn, type ChildProcess } from "node:child_process";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { socketCanProblem, lockCanInterface } from "@hexapotamaus/socketcan";
+import { forwardKinematics } from "@hexapotamaus/kinematics";
+import { decodeFrame } from "@hexapotamaus/protocol";
+import { openSocketCan, socketCanProblem, lockCanInterface } from "@hexapotamaus/socketcan";
 
 // Slice 02's end-to-end path, with the brain and the simulated leg as separate
 // processes on vcan0, as they will be with the real leg on can0.
@@ -26,16 +28,18 @@ const JOINTS = ["coxa", "femur", "tibia"] as const;
 const maxJointError = (s: StatusLine, setpoint: StatusLine["angles"]) => Math.max(...JOINTS.map((j) => Math.abs(s.angles[j] - setpoint[j])));
 
 /** Runs the brain CLI to completion and returns the status lines it printed. */
-async function runBrain(args: string[]): Promise<StatusLine[]> {
+async function runBrain(args: string[], expectedExitCode = 0): Promise<StatusLine[]> {
   const brain = spawn(process.execPath, [BRAIN_CLI, "--interface", INTERFACE, "--json", "--feed-port=0", ...args], {
-    stdio: ["ignore", "pipe", "inherit"],
+    stdio: ["ignore", "pipe", expectedExitCode === 0 ? "inherit" : "ignore"],
   });
   const lines: StatusLine[] = [];
   createInterface({ input: brain.stdout }).on("line", (line) => lines.push(JSON.parse(line)));
   const code = await new Promise((resolve) => brain.on("exit", resolve));
-  expect(code).toBe(0);
+  expect(code).toBe(expectedExitCode);
   return lines;
 }
+
+const geometry = { coxa: 50, femur: 90, tibia: 135, tibiaOffset: 0 };
 
 describe.skipIf(problem)(`brain and simulated leg as separate processes on ${INTERFACE}${problem ? ` (skipped: ${problem})` : ""}`, () => {
   let release: () => void;
@@ -68,5 +72,27 @@ describe.skipIf(problem)(`brain and simulated leg as separate processes on ${INT
     const poseB = { coxa: -15, femur: 10, tibia: 60 };
     const second = await runBrain(["--leg", "3", "--pose=-15,10,60", "--duration", "1"]);
     expect(maxJointError(second.at(-1)!, poseB)).toBeLessThanOrEqual(0.01);
+  }, 10_000);
+
+  it("moves the foot to a --foot target through inverse kinematics", async () => {
+    const target = { x: 131.3, y: 17.7, z: -104.9 };
+    const lines = await runBrain(["--leg", "3", "--foot=131.3,17.7,-104.9", "--duration", "1"]);
+    const foot = forwardKinematics(geometry, lines.at(-1)!.angles).foot;
+    expect(Math.hypot(foot.x - target.x, foot.y - target.y, foot.z - target.z)).toBeLessThan(0.1);
+  }, 10_000);
+
+  it("refuses an unreachable --foot target and sends the leg nothing", async () => {
+    const tap = await openSocketCan(INTERFACE);
+    let setpoints = 0;
+    tap.onFrame((frame) => {
+      if (decodeFrame(frame)?.kind === "jointSetpoint") setpoints++;
+    });
+    try {
+      await runBrain(["--leg", "3", "--foot=400,0,0", "--duration", "1"], 1);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(setpoints).toBe(0);
+    } finally {
+      tap.close();
+    }
   }, 10_000);
 });
