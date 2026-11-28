@@ -92,6 +92,7 @@ The milestone is done when the rig automatically shows all of the following:
 
 45. As the owner, I want a power-on limit switch check that creeps each joint to its limit switch and compares the trip angle with the joint calibration, so that a slipped servo horn or reprinted part is caught before walking.
 46. As the owner, I want the leg to refuse to run when the power-on check fails and ask for recalibration, so that bad calibration never reaches motion.
+46a. As the owner, I want nothing to move at power-on until every servo's actual position has been read, and the first move to start from there slowly, so that a wrong calibration can't drive a joint into the frame as it did in 2021 (ADR 0007).
 47. As the owner, I want an endurance run that cycles a step for 1 hour while logging faults and servo temperatures, so that I know the leg is robust.
 48. As the owner, I want an acceptance run that runs every done-criterion and writes a pass/fail report, so that "done" is objective.
 49. As the owner, I want a supply-voltage sag test on the rig, so that I know when the LX-16As reset or lose torque before choosing a battery.

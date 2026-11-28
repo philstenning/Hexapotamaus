@@ -10,7 +10,7 @@ Type: AFK
 ## What to build
 
 - **Rig layout file:** define its format and write a first layout. For each probe point it records the position relative to the coxa joint axis, its kind (height pad or side post), the approach direction, and whether it's for fitting or checking.
-- **Simulated switches:** the simulated leg uses the layout to trip its foot contact switch on height pads and the side-post switches on posts.
+- **Simulated switches:** the simulated leg uses the layout to trip its foot touch switch on height pads and the side-post switches on posts.
 - **Probe moves:** the leg controller protocol gains a probe move, which stops when a named switch trips and reports the joint angles at that moment. Both the simulated leg and the conformance suite cover it.
 - **Probe routine:** the brain approaches each probe point slowly from several directions and records measurements.
 - **Viewer:** shows the rig and the probe points.

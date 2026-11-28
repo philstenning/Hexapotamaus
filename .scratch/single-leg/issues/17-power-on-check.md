@@ -9,7 +9,7 @@ Type: AFK (real-hardware verification happens in 18)
 
 ## What to build
 
-Add the limit switch check as an explicit leg controller mode, in both the firmware and the simulated leg, started by the brain after the calibration upload. Each joint creeps slowly toward its limit switch; the leg reports the trip angle and returns to a safe pose. The brain compares the trip angles against the joint calibration. If they're within tolerance the leg may run; otherwise the brain refuses to run it and asks for recalibration.
+Add the limit switch check as an explicit leg controller mode, in both the firmware and the simulated leg, started by the brain after the calibration upload. It runs only after the read-before-move start-up of ADR 0007, and each creep starts from the angle read. Each joint creeps slowly toward its limit switch; the leg reports the trip angle and returns to a safe pose. The brain compares the trip angles against the joint calibration. If they're within tolerance the leg may run; otherwise the brain refuses to run it and asks for recalibration.
 
 ## Acceptance criteria
 

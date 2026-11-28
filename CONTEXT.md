@@ -94,13 +94,25 @@ _Avoid_: offsets (on their own), trim
 A switch that trips a few degrees beyond the end of a joint's allowed range, on the side where over-travel causes damage. One per joint.
 _Avoid_: end stop
 
+**Read before move**:
+The power-on rule that nothing commands a servo until every servo's actual position has been read. The first target is where each joint already is, and motion starts from there, slowly (ADR 0007).
+_Avoid_: homing, going to the start pose
+
 **Limit switch check**:
 Moving a joint slowly until its limit switch trips, then comparing that angle with the joint calibration. Run at power-on to confirm the calibration still holds.
 _Avoid_: homing
 
-**Foot contact switch**:
-A switch in the foot's sprung plunger that trips when the foot is bearing on something. The foot's position is defined as the tip at the moment this switch trips.
-_Avoid_: toe switch
+**Foot plunger**:
+The sprung square plunger that is the foot's tip. It slides about 10 mm into the foot housing against a spring, to a hard stop that takes the load. A loose steel ball in a cross hole in the plunger rolls past the foot switches, so they never carry load.
+_Avoid_: piston, foot slider
+
+**Foot touch switch**:
+The lower of the foot's two switches. The ball holds it pressed while the foot hangs free, and it lets go after about 1 mm of plunger travel, when the foot touches something. "Trips" means it lets go. The foot's position is defined as the tip at the moment this switch trips.
+_Avoid_: foot contact switch, toe switch
+
+**Foot loaded switch**:
+The upper of the foot's two switches. It presses in the last few millimetres before the plunger's hard stop, when the foot is bearing nearly full load. Pressed while the touch switch is still pressed is impossible, so it means a switch or wiring fault.
+_Avoid_: closed switch, bottom-out switch
 
 **Calibration rig**:
 A fixture with probe points at known positions, which a leg touches with its foot to measure where the foot really is.
@@ -118,4 +130,4 @@ _Avoid_: driver, CAN library
 The tests that drive a leg purely through CAN frames to check it follows the protocol spec. The same suite runs against the simulated leg and the real leg.
 
 **Probe point**:
-One known position on the calibration rig that the foot touches. Height is read with the foot contact switch; sideways touches use a switch on the rig.
+One known position on the calibration rig that the foot touches. Height is read with the foot touch switch; sideways touches use a switch on the rig.
