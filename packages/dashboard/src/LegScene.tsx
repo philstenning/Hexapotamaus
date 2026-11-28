@@ -8,7 +8,8 @@ import type { LegReport } from "./feed-client.ts";
 import { STATE_STYLES } from "./leg-state-styles.ts";
 
 const TRIPPED = "#ef4444";
-const FOOT_CONTACT = "#22d3ee";
+const FOOT_TOUCH = "#22d3ee";
+const FOOT_LOADED = "#2563eb";
 const SILENT = "#64748b";
 const UNTRIPPED = "#e2e8f0";
 const COMMANDED = "#facc15";
@@ -60,7 +61,7 @@ export function LegScene({ geometry, report, live, commanded }: LegSceneProps) {
         <Ball at={pose.coxaJoint} radius={12} color={jointColor(switches.coxaLimit)} />
         <Ball at={pose.femurJoint} radius={11} color={jointColor(switches.femurLimit)} />
         <Ball at={pose.tibiaJoint} radius={9} color={jointColor(switches.tibiaLimit)} />
-        <Ball at={pose.foot} radius={6} color={switches.footContact ? FOOT_CONTACT : UNTRIPPED} />
+        <Ball at={pose.foot} radius={6} color={switches.footLoaded ? FOOT_LOADED : switches.footTouch ? FOOT_TOUCH : UNTRIPPED} />
         {commandedFoot && <CommandedMarker at={commandedFoot} />}
       </group>
     </Canvas>

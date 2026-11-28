@@ -1,8 +1,8 @@
 # Leg CAN protocol
 
-Version 0.1. This is the contract between the brain and the leg controllers. The TypeScript implementation is `packages/protocol`, and the leg controller firmware (C++) follows the same document. If the two disagree, this document is right and the code is wrong.
+Version 0.2. This is the contract between the brain and the leg controllers. The TypeScript implementation is `packages/protocol`, and the leg controller firmware (C++) follows the same document. If the two disagree, this document is right and the code is wrong.
 
-Version 0.1 defines the setpoint and status frames. Later slices add command frames (resume, set leg position, joint calibration upload, probe, limit switch check), the emergency stop frame and fault reports. Their CAN IDs are reserved below so the ID scheme doesn't change when they arrive.
+Version 0.2 defines the setpoint and status frames (0.2 split the foot's one switch bit into foot touch and foot loaded). Later slices add command frames (resume, set leg position, joint calibration upload, probe, limit switch check), the emergency stop frame and fault reports. Their CAN IDs are reserved below so the ID scheme doesn't change when they arrive.
 
 ## Physical layer
 
@@ -92,19 +92,22 @@ The joint angles are the leg's actual joint angles: where the joints are now, no
 | 3 | Fault | Torque off |
 | 4–255 | — | Reserved. A receiver treats them as malformed |
 
-In version 0.1 a leg starts in Ready, because joint calibration upload doesn't exist yet. Slice 06 adds the Uncalibrated start, Hold and Fault behaviour.
+In version 0.2 a leg starts in Ready, because joint calibration upload doesn't exist yet. Slice 06 adds the Uncalibrated start, Hold and Fault behaviour.
 
 **Switch states** (1 = tripped):
 
-| Bit | Switch |
-|---|---|
-| 0 | Coxa joint limit switch |
-| 1 | Femur joint limit switch |
-| 2 | Tibia joint limit switch |
-| 3 | Foot contact switch |
-| 4–7 | Reserved |
+| Bit | Switch | 1 means |
+|---|---|---|
+| 0 | Coxa joint limit switch | The joint is past its allowed range |
+| 1 | Femur joint limit switch | The joint is past its allowed range |
+| 2 | Tibia joint limit switch | The joint is past its allowed range |
+| 3 | Foot touch switch | The foot is touching something (the plunger has moved about 1 mm) |
+| 4 | Foot loaded switch | The foot is bearing nearly full load (the plunger is near its hard stop) |
+| 5–7 | Reserved | |
 
-Example, leg 1 at coxa 10.00°, femur 15.00°, tibia −20.00°, Ready, foot contact switch tripped:
+The foot bits report what the foot is doing, not the raw switch contacts. The foot touch switch is wired the other way round: it is pressed while the foot hangs free and lets go on touch, and the leg controller inverts it. A foot that is loaded must also be touching, so bit 4 without bit 3 means a foot switch or its wiring has failed.
+
+Example, leg 1 at coxa 10.00°, femur 15.00°, tibia −20.00°, Ready, foot touching:
 
 ```
 019   [8]  E8 03 DC 05 30 F8 01 08

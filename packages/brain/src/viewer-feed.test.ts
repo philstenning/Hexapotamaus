@@ -12,7 +12,7 @@ import {
 
 const geometry = { coxa: 50, femur: 90, tibia: 135, tibiaOffset: 0 };
 const ranges = { coxa: { min: -60, max: 60 }, femur: { min: -60, max: 90 }, tibia: { min: 0, max: 150 } };
-const switches = { coxaLimit: false, femurLimit: true, tibiaLimit: false, footContact: true };
+const switches = { coxaLimit: false, femurLimit: true, tibiaLimit: false, footTouch: true, footLoaded: false };
 
 /** A browser-like viewer: Node's own WebSocket client, collecting every message it receives. */
 async function connectViewer(url: string) {

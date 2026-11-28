@@ -8,7 +8,7 @@ import { createFeedClient, type FeedClient } from "./feed-client.ts";
 // The viewer's side of the brain's WebSocket feed, against the brain's real feed server.
 
 const geometry = { coxa: 50, femur: 90, tibia: 135, tibiaOffset: 0 };
-const switches = { coxaLimit: false, femurLimit: false, tibiaLimit: false, footContact: true };
+const switches = { coxaLimit: false, femurLimit: false, tibiaLimit: false, footTouch: true, footLoaded: false };
 const RETRY_MS = 20;
 
 /** A brain's feed on `port`, with a leg on an in-process bus behind it. */

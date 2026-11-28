@@ -16,7 +16,8 @@ const SWITCH_LABELS: Record<keyof SwitchStates, string> = {
   coxaLimit: "Coxa limit",
   femurLimit: "Femur limit",
   tibiaLimit: "Tibia limit",
-  footContact: "Foot contact",
+  footTouch: "Foot touch",
+  footLoaded: "Foot loaded",
 };
 
 interface StatusPanelProps {

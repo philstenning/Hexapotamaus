@@ -20,7 +20,7 @@ Each leg has three segments and three joints, one LX-16A servo per joint. The na
 | **Femur** (90 mm) | The thigh, from the femur joint to the tibia joint |
 | **Tibia joint** (knee) | Horizontal axis: moves the foot in and out |
 | **Tibia** (135 mm) | The shin, from the knee to the foot |
-| **Foot** | The sprung tip that touches the ground, with the foot contact switch |
+| **Foot** | The sprung tip that touches the ground, with the foot touch and foot loaded switches |
 
 ## Workspace layout
 

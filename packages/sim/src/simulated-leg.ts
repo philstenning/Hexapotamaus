@@ -26,14 +26,29 @@ export interface SimulatedLegOptions {
   maxJointSpeedDegPerS?: number;
   /** How often the simulated leg controller updates its joints. Default 5 ms. */
   controlPeriodMs?: number;
+  /** Plunger travel from rest at which the foot touch switch lets go. Default 1 mm. */
+  footTouchTravelMm?: number;
+  /** Plunger travel from rest at which the foot loaded switch presses. Default 6.4 mm. */
+  footLoadedTravelMm?: number;
 }
 
 export interface SimulatedLeg {
+  /**
+   * Pushes the foot's plunger this far up from rest (0 to the full stroke, in mm),
+   * as the ground would. The foot switches follow it in the next status report.
+   */
+  setFootTravel(travelMm: number): void;
   /** Detaches the leg from the bus and stops its timers. */
   stop(): void;
 }
 
 export const DEFAULT_MAX_JOINT_SPEED_DEG_PER_S = 180;
+/** The plunger's full stroke, rest to hard stop (hardware/cad/hexapotamaus-foot.sc). */
+export const DEFAULT_FOOT_TRAVEL_MM = 10;
+/** The foot touch switch lets go after this much travel (measured on the first print). */
+export const DEFAULT_FOOT_TOUCH_TRAVEL_MM = 1;
+/** The foot loaded switch presses after this much travel (estimated from the CAD). */
+export const DEFAULT_FOOT_LOADED_TRAVEL_MM = 6.4;
 
 const JOINTS = ["coxa", "femur", "tibia"] as const;
 type Joint = (typeof JOINTS)[number];
@@ -41,7 +56,7 @@ type Mutable<T> = { -readonly [K in keyof T]: T[K] };
 
 /**
  * A software stand-in for one leg and its leg controller, speaking the CAN
- * protocol in docs/protocol.md (version 0.1): it follows joint setpoints
+ * protocol in docs/protocol.md (version 0.2): it follows joint setpoints
  * smoothly and reports status at 50 Hz.
  */
 export function startSimulatedLeg(options: SimulatedLegOptions): SimulatedLeg {
@@ -49,6 +64,9 @@ export function startSimulatedLeg(options: SimulatedLegOptions): SimulatedLeg {
   const maxSpeed = (options.maxJointSpeedDegPerS ?? DEFAULT_MAX_JOINT_SPEED_DEG_PER_S) / 1000; // °/ms
   const controlPeriodMs = options.controlPeriodMs ?? 5;
   const setpointId = jointSetpointId(leg);
+  const footTouchTravel = options.footTouchTravelMm ?? DEFAULT_FOOT_TOUCH_TRAVEL_MM;
+  const footLoadedTravel = options.footLoadedTravelMm ?? DEFAULT_FOOT_LOADED_TRAVEL_MM;
+  let footTravel = 0;
 
   const angles: Mutable<JointAngles> = { coxa: 0, femur: 0, tibia: 0, ...options.initialAngles };
   const target: Mutable<JointAngles> = { ...angles };
@@ -95,7 +113,13 @@ export function startSimulatedLeg(options: SimulatedLegOptions): SimulatedLeg {
         leg,
         angles,
         state: LegState.Ready,
-        switches: { coxaLimit: false, femurLimit: false, tibiaLimit: false, footContact: false },
+        switches: {
+          coxaLimit: false,
+          femurLimit: false,
+          tibiaLimit: false,
+          footTouch: footTravel >= footTouchTravel,
+          footLoaded: footTravel >= footLoadedTravel,
+        },
       }),
     );
   }
@@ -105,6 +129,12 @@ export function startSimulatedLeg(options: SimulatedLegOptions): SimulatedLeg {
   const stopStatus = clock.setInterval(reportStatus, STATUS_PERIOD_MS);
 
   return {
+    setFootTravel(travelMm) {
+      if (!(travelMm >= 0 && travelMm <= DEFAULT_FOOT_TRAVEL_MM)) {
+        throw new RangeError(`foot travel ${travelMm} mm is outside 0–${DEFAULT_FOOT_TRAVEL_MM} mm`);
+      }
+      footTravel = travelMm;
+    },
     stop() {
       stopStatus();
       stopControl();

@@ -7,7 +7,12 @@ import {
   statusId,
   type LegStatus,
 } from "@hexapotamaus/protocol";
-import { startSimulatedLeg } from "./index.ts";
+import {
+  DEFAULT_FOOT_LOADED_TRAVEL_MM,
+  DEFAULT_FOOT_TOUCH_TRAVEL_MM,
+  DEFAULT_FOOT_TRAVEL_MM,
+  startSimulatedLeg,
+} from "./index.ts";
 
 // The protocol behaviour is covered by the conformance suite (packages/conformance).
 // These tests cover the simulated leg's own options.
@@ -36,6 +41,27 @@ describe("simulated leg", () => {
     brain.send(encodeJointSetpoint({ leg: 2, angles: { coxa: 0, femur: 90, tibia: 0 }, sequence: 0 }));
     await clock.sleep(1000);
     expect(statuses.at(-1)?.angles.femur).toBeCloseTo(50, 1);
+  });
+
+  it("reports the foot switches from its plunger travel", async () => {
+    const { clock, statuses, leg } = rig({});
+    const footAt = async (travelMm: number) => {
+      leg.setFootTravel(travelMm);
+      await clock.sleep(20);
+      const { footTouch, footLoaded } = statuses.at(-1)!.switches;
+      return { footTouch, footLoaded };
+    };
+    expect(await footAt(0)).toEqual({ footTouch: false, footLoaded: false });
+    expect(await footAt(DEFAULT_FOOT_TOUCH_TRAVEL_MM)).toEqual({ footTouch: true, footLoaded: false });
+    expect(await footAt(DEFAULT_FOOT_LOADED_TRAVEL_MM - 0.1)).toEqual({ footTouch: true, footLoaded: false });
+    expect(await footAt(DEFAULT_FOOT_LOADED_TRAVEL_MM)).toEqual({ footTouch: true, footLoaded: true });
+    expect(await footAt(0.5)).toEqual({ footTouch: false, footLoaded: false });
+  });
+
+  it("refuses foot travel outside the plunger's stroke", () => {
+    const { leg } = rig({});
+    expect(() => leg.setFootTravel(-0.1)).toThrow(RangeError);
+    expect(() => leg.setFootTravel(DEFAULT_FOOT_TRAVEL_MM + 0.1)).toThrow(RangeError);
   });
 
   it("stops sending once stopped", async () => {

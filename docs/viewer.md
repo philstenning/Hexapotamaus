@@ -20,7 +20,7 @@ Open http://localhost:5173. From Windows, WSL forwards `localhost`, so the same 
 
 ## What it shows
 
-- The leg, coloured by state: green Ready, amber Hold, red Fault, violet Uncalibrated. A tripped limit switch turns its joint red; foot contact turns the foot cyan.
+- The leg, coloured by state: green Ready, amber Hold, red Fault, violet Uncalibrated. A tripped limit switch turns its joint red; the foot turns cyan when it touches and blue when it is loaded.
 - Grey when the brain is away or the leg has sent no status for 200 ms. The panel says which.
 - With more than one leg reporting, buttons choose which to draw.
 - The commanded foot: a yellow wireframe ball where the brain's newest setpoint puts the foot, through forward kinematics. On the error-free simulated leg, the foot sits inside it. The panel lists the actual and commanded foot positions and how far apart they are.
@@ -46,7 +46,7 @@ Then one `legStatus` for every status frame the brain receives, about 50 a secon
   "leg": 1,
   "angles": { "coxa": 2.56, "femur": 13.44, "tibia": 110.28 },
   "state": "Ready",
-  "switches": { "coxaLimit": false, "femurLimit": false, "tibiaLimit": false, "footContact": false }
+  "switches": { "coxaLimit": false, "femurLimit": false, "tibiaLimit": false, "footTouch": false, "footLoaded": false }
 }
 ```
 

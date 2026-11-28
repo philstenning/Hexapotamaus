@@ -40,7 +40,10 @@ export interface SwitchStates {
   readonly coxaLimit: boolean;
   readonly femurLimit: boolean;
   readonly tibiaLimit: boolean;
-  readonly footContact: boolean;
+  /** The foot is touching something: its touch switch has let go. Defines the foot's position. */
+  readonly footTouch: boolean;
+  /** The foot is bearing nearly full load: its plunger is close to the hard stop. */
+  readonly footLoaded: boolean;
 }
 
 export interface LegStatus {
@@ -104,8 +107,11 @@ export function encodeLegStatus(status: LegStatus): CanFrame {
   writeAngles(view, status.angles);
   if (!isLegState(status.state)) throw new RangeError(`leg state ${status.state} is not defined`);
   view.setUint8(6, status.state);
-  const { coxaLimit, femurLimit, tibiaLimit, footContact } = status.switches;
-  view.setUint8(7, (+coxaLimit << 0) | (+femurLimit << 1) | (+tibiaLimit << 2) | (+footContact << 3));
+  const { coxaLimit, femurLimit, tibiaLimit, footTouch, footLoaded } = status.switches;
+  view.setUint8(
+    7,
+    (+coxaLimit << 0) | (+femurLimit << 1) | (+tibiaLimit << 2) | (+footTouch << 3) | (+footLoaded << 4),
+  );
   return { id: statusId(status.leg), data };
 }
 
@@ -123,7 +129,8 @@ export function decodeLegStatus(frame: CanFrame): LegStatus {
       coxaLimit: (bits & 0b0001) !== 0,
       femurLimit: (bits & 0b0010) !== 0,
       tibiaLimit: (bits & 0b0100) !== 0,
-      footContact: (bits & 0b1000) !== 0,
+      footTouch: (bits & 0b0_1000) !== 0,
+      footLoaded: (bits & 0b1_0000) !== 0,
     },
   };
 }

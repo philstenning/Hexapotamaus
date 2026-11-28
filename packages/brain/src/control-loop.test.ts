@@ -89,7 +89,7 @@ describe("status monitor", () => {
     const monitor = startStatusMonitor(brain);
     const seen: number[] = [];
     monitor.onStatus((s) => seen.push(s.leg));
-    const switches = { coxaLimit: false, femurLimit: false, tibiaLimit: false, footContact: false };
+    const switches = { coxaLimit: false, femurLimit: false, tibiaLimit: false, footTouch: false, footLoaded: false };
     probe.send(encodeLegStatus({ leg: 1, angles: pose, state: LegState.Ready, switches }));
     probe.send(encodeLegStatus({ leg: 1, angles: { ...pose, coxa: 9 }, state: LegState.Hold, switches }));
     probe.send(encodeJointSetpoint({ leg: 1, angles: pose, sequence: 0 }));

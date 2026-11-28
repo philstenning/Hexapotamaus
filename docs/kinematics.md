@@ -13,7 +13,7 @@ The geometry is configuration, not code. The nominal values for the new leg are 
 | `tibia` | 135 mm | Tibia joint axis to the foot tip, in a straight line |
 | `tibiaOffset` | 0° | How far the straight tibia-joint-to-foot line sits below the tibia's zero line. 0 for a straight tibia |
 
-The foot tip is where the foot is at the moment the foot contact switch trips.
+The foot tip is where the foot is at the moment the foot touch switch trips (lets go).
 
 ## The leg frame
 

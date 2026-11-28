@@ -19,7 +19,7 @@ import {
   type LegStatus,
 } from "./index.ts";
 
-const noSwitches = { coxaLimit: false, femurLimit: false, tibiaLimit: false, footContact: false };
+const noSwitches = { coxaLimit: false, femurLimit: false, tibiaLimit: false, footTouch: false, footLoaded: false };
 
 function hex(frame: CanFrame): string {
   return [...frame.data].map((b) => b.toString(16).padStart(2, "0").toUpperCase()).join(" ");
@@ -134,13 +134,18 @@ describe("status frame", () => {
     leg: 1,
     angles: { coxa: 10, femur: 15, tibia: -20 },
     state: LegState.Ready,
-    switches: { ...noSwitches, footContact: true },
+    switches: { ...noSwitches, footTouch: true },
   };
 
   it("matches the example in the protocol spec", () => {
     const frame = encodeLegStatus(status);
     expect(frame.id).toBe(0x019);
     expect(hex(frame)).toBe("E8 03 DC 05 30 F8 01 08");
+  });
+
+  it("puts the foot touch and foot loaded switches in bits 3 and 4", () => {
+    const loaded = encodeLegStatus({ ...status, switches: { ...noSwitches, footTouch: true, footLoaded: true } });
+    expect(loaded.data[7]).toBe(0b1_1000);
   });
 
   it("names each leg state, and refuses a state the protocol doesn't define", () => {
@@ -155,7 +160,7 @@ describe("status frame", () => {
 
   it("round-trips every state and switch", () => {
     for (const state of [LegState.Uncalibrated, LegState.Ready, LegState.Hold, LegState.Fault]) {
-      for (const sw of ["coxaLimit", "femurLimit", "tibiaLimit", "footContact"] as const) {
+      for (const sw of ["coxaLimit", "femurLimit", "tibiaLimit", "footTouch", "footLoaded"] as const) {
         const value: LegStatus = { leg: 6, angles: { coxa: -1.5, femur: 90, tibia: -135.25 }, state, switches: { ...noSwitches, [sw]: true } };
         expect(decodeLegStatus(encodeLegStatus(value))).toEqual(value);
       }
@@ -171,8 +176,8 @@ describe("status frame", () => {
   it("ignores reserved switch bits", () => {
     const frame = encodeLegStatus(status);
     const data = Uint8Array.from(frame.data);
-    data[7] = 0xf8;
-    expect(decodeLegStatus({ id: frame.id, data }).switches).toEqual({ ...noSwitches, footContact: true });
+    data[7] = 0xe8;
+    expect(decodeLegStatus({ id: frame.id, data }).switches).toEqual({ ...noSwitches, footTouch: true });
   });
 
   it("rejects reserved states and wrong lengths", () => {
