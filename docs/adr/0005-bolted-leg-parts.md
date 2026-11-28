@@ -39,6 +39,12 @@ Once the design has settled, with the limit switches in place to prevent breakag
   - The **arm base** (coxa and femur arms) bolts to the joiner. Its holes are M3 clearance. M3 button-head screws (10–12 mm) go from inside the arm, before the servo and side plates are fitted, into Ø2.8 pilots in the joiner. Heat inserts in the joiner are the fallback if those threads wear.
   - The **tibia arm base** bolts to the femur bracket. Its holes are Ø2.8 pilots. Countersunk screws go from inside the bracket and thread into the base. A 0.2 mm hex recess on its inside face (`m3_nut_af` 5.4) takes an optional M3 nut, which stops the screw working loose.
   - The **hip mount** (2026-11-28) also has Ø2.8 pilots: the coxa bracket's countersunk screws go from inside the bracket and thread into it.
+  - The hip mount became the **hip clamp** (2026-11-28). The first hip mount held the beam by one T-slot, with 5 mm rails over it, and it wobbled. One screw rocking on the aluminium slot lips would wear them out in the end. The clamp is the 2021 U again (`images/PXL_20261128_160844152.jpg`):
+    - the beam sits straight on the coxa bracket's end face (`hip_beam_gap` 0);
+    - the U closes round the other three sides, so the beam is boxed in on all four;
+    - the bracket screws thread into Ø2.8 pilots in its two lugs;
+    - one M3 screw through its back wall into a T-slot nut is tightened from inside the body, which lets the leg slide along the beam before tightening;
+    - `hip_channel_clearance` sets the gap above and below the beam, so the fit can be tightened by reprinting the clamp alone.
   - So in every joint exactly one part has the pilot holes. Two pilots in a row would stop the screw pulling the parts together.
 - **The femur's length is set by a long tibia arm** (`tibia_arm_reach`, derived from `femur_length`), whose base bolts straight to the femur bracket, instead of a separate link. Its base piece is the tibia arm base (see above); its two side plates are longer.
 - **Segment lengths come from the arm and bracket together.** Changing `femur_length` changes the arm, the bracket or a spacer between them, not one big part.

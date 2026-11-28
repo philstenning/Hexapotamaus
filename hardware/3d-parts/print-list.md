@@ -2,11 +2,11 @@
 
 Every file here is one part, already laid flat on its print face. Load it as it is; don't rotate it. Print the quantity shown for one leg. A whole robot needs six times as many.
 
-Exported from `hardware/cad/hexapotamaus.sc` on 2026-11-27.
+Exported from `hardware/cad/hexapotamaus.sc` on 2026-11-27 (hip clamp: 2026-11-28).
 
 | File | Qty | Where it goes |
 |---|---|---|
-| `Hip mount.3mf` | 1 | Clamps the leg to the MakerBeam frame (or the rig) |
+| `Hip clamp.3mf` | 1 | U clamp round the MakerBeam: screws to the coxa bracket (Ø2.8 pilots), plus one M3 through its back wall into a T-slot nut |
 | `Bracket.3mf` | 3 | Grips the far end of each servo case: coxa, femur and tibia |
 | `Arm drive plate.3mf` | 2 | Coxa arm and femur arm: the plate on the servo's spline |
 | `Arm passive plate.3mf` | 2 | Coxa arm and femur arm: the plate on the servo's bottom boss |
@@ -19,6 +19,8 @@ Exported from `hardware/cad/hexapotamaus.sc` on 2026-11-27.
 | **Total** | **15** | |
 
 The passive plates have a small **P** engraved on the face that is uppermost on the bed (next to the hub); the drive plates have no mark.
+
+The hip clamp replaces the hip mount, which sat on one T-slot and wobbled. Fit it with the beam against the coxa bracket's end face: two countersunk M3 × 12 from inside the bracket into its lugs, then the T-slot screw from inside the body.
 
 The arm base and the tibia arm base look alike but are not interchangeable: the arm base has clearance holes, and the tibia arm base has pilot holes with nut recesses.
 
