@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hexapotamaus Status</title>
+<style>
+  :root {
+    --bg: #f7f6f3; --card: #ffffff; --text: #1f2328; --muted: #5d6470; --line: #e3e1dc;
+    --accent: #2f6f5e;
+    --done-bg: #e3f2e8; --done-fg: #1d6b3a;
+    --prog-bg: #fff1d6; --prog-fg: #8a5a00;
+    --ready-bg: #e2ecfb; --ready-fg: #1f4f9a;
+    --blocked-bg: #eeeeee; --blocked-fg: #5d6470;
+    --triage-bg: #f6e3f0; --triage-fg: #8a2a6b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16181c; --card: #1f2227; --text: #e6e6e6; --muted: #9aa3ad; --line: #2e3238;
+      --accent: #6cc3a8;
+      --done-bg: #183324; --done-fg: #7fd69c;
+      --prog-bg: #3a2c10; --prog-fg: #f0c46a;
+      --ready-bg: #182a45; --ready-fg: #8db8f5;
+      --blocked-bg: #2a2d32; --blocked-fg: #9aa3ad;
+      --triage-bg: #3a1a30; --triage-fg: #e79bcf;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.7rem; margin: 0 0 4px; }
+  h2 { font-size: 1.15rem; margin: 0 0 12px; color: var(--accent); }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; margin-bottom: 28px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; }
+  .card ul { margin: 0; padding-left: 18px; }
+  .card li { margin: 4px 0; }
+  .card p { margin: 0 0 8px; }
+  code { font-size: 0.88em; background: var(--bg); padding: 1px 4px; border-radius: 4px; }
+  .table-wrap { overflow-x: auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; }
+  table { border-collapse: collapse; width: 100%; min-width: 720px; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); }
+  tr:last-child td { border-bottom: none; }
+  td.num { font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap; }
+  .pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
+  .done { background: var(--done-bg); color: var(--done-fg); }
+  .prog { background: var(--prog-bg); color: var(--prog-fg); }
+  .ready { background: var(--ready-bg); color: var(--ready-fg); }
+  .blocked { background: var(--blocked-bg); color: var(--blocked-fg); }
+  .triage { background: var(--triage-bg); color: var(--triage-fg); }
+  .note { color: var(--muted); font-size: 0.88rem; margin-top: 10px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Hexapotamaus: where we are</h1>
+  <p class="sub">Single-leg milestone · status as of 28 November 2026</p>
+
+  <div class="grid">
+    <section class="card">
+      <h2>Where we are</h2>
+      <p>Building <strong>one leg</strong> that is fully tested and calibrated automatically, before building the rest of the robot.</p>
+      <ul>
+        <li><strong>Software:</strong> the first four tracer slices are done. The brain drives a simulated leg over virtual CAN (<code>vcan0</code>), and a three.js viewer shows it live.</li>
+        <li><strong>CAD:</strong> leg parts designed and printed (brackets, arms, joiner, hip mount, tibia). The foot has been redesigned and passed its first print test.</li>
+        <li><strong>Hardware:</strong> the CAN adapter and transceivers have arrived. No bench bring-up yet.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>What we've done recently</h2>
+      <ul>
+        <li><strong>New sprung plunger foot:</strong> a ball rolls past two tactile switches, so loads never reach the switches.
+          <ul>
+            <li><strong>Touch switch:</strong> pressed while the foot hangs, lets go after about 1 mm of travel. Tested: works.</li>
+            <li><strong>Closed switch:</strong> clicks near the hard stop to show "fully loaded". In the model, not fitted yet.</li>
+            <li>Both switches share one wire, so three wires in all.</li>
+          </ul>
+        </li>
+        <li><strong>Screw cap</strong> on the spring tube: M16 × 2, with the male thread pushed in 0.2 mm. It fitted perfectly first time, and the recipe is saved for reuse.</li>
+        <li>Virtual CAN, with <code>candump</code> confirming the setpoint and status frames (issue 03).</li>
+        <li>Three.js viewer fed live by the brain (issue 04).</li>
+        <li>3MF exports of every leg part. Bracket screws reversed, with countersunk M3s.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>What's next</h2>
+      <ul>
+        <li><strong>Foot friction test:</strong> reprint the plunger in a new orientation, and in PETG, then compare.</li>
+        <li>Fit the closed switch and check where it clicks.</li>
+        <li><strong>Foot follow-ups:</strong>
+          <ul>
+            <li>Update issue 11 (it still describes the KW12 foot).</li>
+            <li>Update the "foot contact switch" definition in CONTEXT.md.</li>
+            <li>Add the two switch bits to the CAN status frame and the simulated leg.</li>
+          </ul>
+        </li>
+        <li><strong>Leg CAD:</strong>
+          <ul>
+            <li>Decide between pilot and clearance holes in the mating parts.</li>
+            <li>Add the tibia beam's screw holes.</li>
+            <li>Design the limit switch cams and mounts.</li>
+          </ul>
+        </li>
+        <li><strong>Software, ready to start:</strong> inverse kinematics (05), leg controller behaviour in the simulator (06), log and replay (07).</li>
+        <li><strong>Bench, ready to start:</strong> servo bus bring-up on the XIAO ESP32-C6 (08).</li>
+      </ul>
+    </section>
+  </div>
+
+  <h2>Issues</h2>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>#</th><th>Issue</th><th>Track</th><th>Status</th><th>Blocked by</th><th>What it is</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="num">01</td><td>Housekeeping and workspace scaffold</td><td>Software</td><td><span class="pill done">Done</span></td><td>—</td><td>Clear out the old code; set up the TypeScript workspace.</td></tr>
+        <tr><td class="num">02</td><td>Protocol tracer</td><td>Software</td><td><span class="pill done">Done</span></td><td>01</td><td>Brain streams joint setpoints; the simulated leg follows and reports status.</td></tr>
+        <tr><td class="num">03</td><td>Virtual CAN</td><td>Software</td><td><span class="pill done">Done</span></td><td>02</td><td>Brain and simulated leg as separate processes on <code>vcan0</code>.</td></tr>
+        <tr><td class="num">04</td><td>Viewer tracer</td><td>Software</td><td><span class="pill done">Done</span></td><td>02</td><td>Vite + React + three.js viewer, fed live by the brain.</td></tr>
+        <tr><td class="num">05</td><td>Inverse kinematics</td><td>Software</td><td><span class="pill done">Done</span></td><td>04</td><td>Foot targets to joint angles; unreachable targets refused; commanded vs actual in the viewer.</td></tr>
+        <tr><td class="num">06</td><td>Leg controller behaviour in sim</td><td>Software</td><td><span class="pill ready">Ready</span></td><td>02</td><td>Full controller behaviour in the simulated leg, plus the conformance suite.</td></tr>
+        <tr><td class="num">07</td><td>Log and replay</td><td>Software</td><td><span class="pill ready">Ready</span></td><td>04</td><td>Log every frame; replay in the viewer with scrubbing.</td></tr>
+        <tr><td class="num">08</td><td>Servo bus bring-up</td><td>Bench</td><td><span class="pill ready">Ready</span></td><td>01</td><td>PlatformIO firmware on the XIAO ESP32-C6; talk to the LX-16As.</td></tr>
+        <tr><td class="num">09</td><td>Real CAN</td><td>Bench</td><td><span class="pill blocked">Blocked</span></td><td>03, 06, 08</td><td>Brain drives the real servos over <code>can0</code>.</td></tr>
+        <tr><td class="num">10</td><td>Firmware safety parity</td><td>Bench</td><td><span class="pill blocked">Blocked</span></td><td>09</td><td>Real leg controller matches the simulated leg's safety behaviour.</td></tr>
+        <tr><td class="num">11</td><td>Leg CAD</td><td>CAD</td><td><span class="pill prog">In progress</span></td><td>—</td><td>Every leg part in SolidCraft. Foot redesign tested; switch cams still to do.</td></tr>
+        <tr><td class="num">12</td><td>Rig layout and probing in sim</td><td>Software</td><td><span class="pill blocked">Blocked</span></td><td>05, 06</td><td>Rig layout file, simulated switches, probe moves and routine.</td></tr>
+        <tr><td class="num">13</td><td>Calibration fit in sim</td><td>Software</td><td><span class="pill blocked">Blocked</span></td><td>12</td><td>Inject errors into the simulated leg and prove the fit recovers them.</td></tr>
+        <tr><td class="num">14</td><td>Calibration rig CAD</td><td>CAD</td><td><span class="pill blocked">Blocked</span></td><td>11</td><td>Design and print the rig with its probe points.</td></tr>
+        <tr><td class="num">15</td><td>Assemble leg on rig</td><td>Bench</td><td><span class="pill blocked">Blocked</span></td><td>10, 11, 13, 14</td><td>Build the real leg on the rig and run the probe routine.</td></tr>
+        <tr><td class="num">16</td><td>Calibrate the real leg</td><td>Bench</td><td><span class="pill blocked">Blocked</span></td><td>15</td><td>Probe, fit, upload; check accuracy at the checking points.</td></tr>
+        <tr><td class="num">17</td><td>Power-on limit switch check</td><td>Software</td><td><span class="pill blocked">Blocked</span></td><td>10, 13</td><td>Each joint creeps to its limit switch at power-on and checks the trip angle.</td></tr>
+        <tr><td class="num">18</td><td>Endurance and acceptance</td><td>Bench</td><td><span class="pill blocked">Blocked</span></td><td>16, 17</td><td>One-hour run, voltage sag test, pass/fail report.</td></tr>
+        <tr><td class="num">BOM 01</td><td>Bill of materials for builders</td><td>Docs</td><td><span class="pill triage">Needs triage</span></td><td>—</td><td>Every bought part with a buy link, plus the printed parts.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">"Done" means every acceptance box in the issue is ticked. Issues 01–04 still say <code>Status: ready-for-agent</code> in their files.</p>
+</main>
+</body>
+</html>

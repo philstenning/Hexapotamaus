@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hexapotamaus Next Steps</title>
+<style>
+  :root {
+    --bg: #f7f6f3; --card: #ffffff; --text: #1f2328; --muted: #5d6470; --line: #e3e1dc;
+    --accent: #2f6f5e; --tag-bg: #e2ecfb; --tag-fg: #1f4f9a; --warn-bg: #fff1d6; --warn-fg: #8a5a00;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #16181c; --card: #1f2227; --text: #e6e6e6; --muted: #9aa3ad; --line: #2e3238;
+      --accent: #6cc3a8; --tag-bg: #182a45; --tag-fg: #8db8f5; --warn-bg: #3a2c10; --warn-fg: #f0c46a;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 1.7rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; margin-bottom: 16px; }
+  h2 { font-size: 1.1rem; margin: 0 0 4px; color: var(--accent); }
+  .who { display: inline-block; font-size: 0.78rem; font-weight: 600; padding: 1px 9px; border-radius: 999px;
+    background: var(--tag-bg); color: var(--tag-fg); margin-bottom: 10px; }
+  p { margin: 0 0 10px; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-top: 1px solid var(--line); }
+  li:first-child { border-top: none; }
+  input[type=checkbox] { margin-top: 4px; width: 17px; height: 17px; accent-color: var(--accent); flex: none; }
+  li.done span { color: var(--muted); text-decoration: line-through; }
+  code { font-size: 0.88em; background: var(--bg); padding: 1px 4px; border-radius: 4px; }
+  .note { background: var(--warn-bg); color: var(--warn-fg); border-radius: 8px; padding: 10px 12px; margin-top: 10px; font-size: 0.92rem; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Next steps</h1>
+  <p class="sub">Hexapotamaus single-leg milestone · 28 November 2026 · tick items as you go (the ticks are saved in this browser only)</p>
+
+  <section>
+    <h2>1. Build the prototype leg</h2>
+    <span class="who">You</span>
+    <p>Print the parts in <code>hardware/3d-parts/print-list.md</code> (about 1.5 hours without the tibia beam) and assemble the leg by hand. Note down what you find; it becomes CAD fixes and a hardware list.</p>
+    <ul>
+      <li><input type="checkbox" id="b1"><span>Print the brackets again with the new servo screw counterbores, and any plates whose countersunk heads stood proud</span></li>
+      <li><input type="checkbox" id="b2"><span>Note the screw length that fits each joint</span></li>
+      <li><input type="checkbox" id="b3"><span>Note any fits that are too tight or too loose: the brackets on the servos, the spline bores, the pilot holes</span></li>
+      <li><input type="checkbox" id="b4"><span>Turn each joint by hand to both ends and note where parts collide. These angles set the joint ranges and limit switch cams</span></li>
+      <li><input type="checkbox" id="b5"><span>Find a route for the servo cables along the leg</span></li>
+      <li><input type="checkbox" id="b6"><span>Check the screwdriver can reach the arm base screws inside each arm</span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>2. Finish the foot</h2>
+    <span class="who">You, then Claude for the CAD</span>
+    <ul>
+      <li><input type="checkbox" id="f1"><span>Print the plunger in a new orientation, then in PETG, and compare the friction (is it sticky all the way, or does it catch at points?)</span></li>
+      <li><input type="checkbox" id="f2"><span>Fit the foot loaded switch and measure where it clicks (how far the plunger still sticks out)</span></li>
+      <li><input type="checkbox" id="f3"><span>Check the spring holds the touch switch pressed in the air at any angle</span></li>
+      <li><input type="checkbox" id="f4"><span>Design how the foot fixes to the tibia beam (the beam still has the old KW12 pocket), then print the tibia beam</span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>3. First bench test with real servos (issue 08)</h2>
+    <span class="who">Claude writes the firmware · you wire it and use the scope</span>
+    <p>This is the first time anything drives the real servos. Everything else so far runs in the simulator.</p>
+    <ul>
+      <li><input type="checkbox" id="s1"><span>Create the PlatformIO firmware project for the XIAO ESP32-C6, with host tests</span></li>
+      <li><input type="checkbox" id="s2"><span>Write our own LX-16A driver: read and write position, temperature, voltage, error flags, angle limits, torque on and off</span></li>
+      <li><input type="checkbox" id="s3"><span>Wire the XIAO to one LX-16A through the 3.3 V ↔ 5 V level shifter. Bench supply at 7.4 V with about a 3 A limit</span></li>
+      <li><input type="checkbox" id="s4"><span>Test whether the LX-16A accepts a 3.3 V open-drain signal, and record the result</span></li>
+      <li><input type="checkbox" id="s5"><span>Scope the bus: levels, timing, reply latency, echo. Save the captures under <code>docs/hardware/</code></span></li>
+    </ul>
+    <div class="note"><strong>Read before move (ADR 0007), from the very first power-up:</strong> the firmware sends no move or torque-on command until it has read every servo. Every move starts from the position just read.</div>
+  </section>
+
+  <section>
+    <h2>4. Next software step: the leg controller in the simulator (issue 06)</h2>
+    <span class="who">Claude</span>
+    <ul>
+      <li><input type="checkbox" id="c1"><span>States: Uncalibrated, Ready, Hold and Fault; calibration upload; joint range enforcement; emergency stop</span></li>
+      <li><input type="checkbox" id="c2"><span>Safe start: becoming Ready causes no motion</span></li>
+      <li><input type="checkbox" id="c3"><span>The brain starts from the angles the leg reports and ramps slowly, never jumping to a fixed pose (the CLI still does this today)</span></li>
+      <li><input type="checkbox" id="c4"><span>Cover all of this in the conformance suite</span></li>
+    </ul>
+  </section>
+</main>
+<script>
+  for (const box of document.querySelectorAll('input[type=checkbox]')) {
+    const key = 'hexapotamaus-next-' + box.id;
+    try { box.checked = localStorage.getItem(key) === '1'; } catch (e) {}
+    const mark = () => box.parentElement.classList.toggle('done', box.checked);
+    mark();
+    box.addEventListener('change', () => {
+      mark();
+      try { localStorage.setItem(key, box.checked ? '1' : '0'); } catch (e) {}
+    });
+  }
+</script>
+</body>
+</html>
