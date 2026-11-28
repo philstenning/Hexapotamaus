@@ -13,7 +13,12 @@ Design the new leg in SolidCraft, following the modelling rules: every part from
 
 - **Parameters:** `coxa_length` 50, `femur_length` 90, `tibia_length` 135 (straight line, joint to foot tip), `tibia_offset` 0°.
 - **Servo reference:** Hiwonder's `LX-16A.STEP`, the only imported part.
-- **Sprung plunger foot:** about 1.8 mm of travel (was 3–4; limited by the KW12 switch's 1.2 mm overtravel), the foot contact switch tripping after about 1 mm, a hard stop so load bypasses the switch, and a replaceable TPU/rubber tip.
+- **Sprung plunger foot** (owner's design, `hardware/cad/hexapotamaus-foot.sc`; replaced the KW12 roller-switch foot on 2026-11-22):
+  - A square plunger slides about 10 mm against a spring in a tube closed by a screw cap. Its shoulder hits a hard stop, so the load bypasses the switches.
+  - A loose 6.3 mm steel ball in a cross hole in the plunger rolls past two 6 × 6 tactile switches.
+  - The **foot touch switch** is held pressed while the foot hangs, and lets go after about 1 mm of travel. It defines the foot's position.
+  - The **foot loaded switch** presses in the last few millimetres before the hard stop.
+  - A replaceable tip screws into the plunger's M3 hole.
 - **Limit switches:** a cam on each joint that trips its limit switch a few degrees beyond the allowed range, on the damaging side.
 - **Wiring:** a route for the switch wires along the leg.
 - **Old parts:** Fusion exports, if any, go in a reference folder only.
@@ -22,7 +27,7 @@ Design the new leg in SolidCraft, following the modelling rules: every part from
 
 - [ ] SolidCraft sources are in the repo under `hardware/cad/`, with the four leg parameters named as above.
 - [ ] Printable STLs are exported next to the sources.
-- [ ] The plunger foot is printed and tested by hand: the switch trips reliably, and loading the foot bottoms out the plunger without stressing the switch.
+- [ ] The plunger foot is printed and tested by hand: both switches trip reliably, and loading the foot bottoms out the plunger without stressing the switches.
 - [ ] Each joint's cam position and limit switch trip angle are recorded, to feed the allowed ranges in the joint calibration.
 - [ ] Optional: export the leg as URDF from SolidCraft, for the viewer to use later.
 
@@ -75,3 +80,18 @@ Next:
 - **To investigate:** the parts these screws go into (hip mount, tibia arm base, tibia beam) still have Ø3.2 clearance holes, not Ø2.8 pilots. The owner screws straight into the printed part and finds it holds: the screw cuts its own thread on the first fitting, and it doesn't work loose or rattle. Decide whether to keep that, or change the mating holes to pilots. The arm base is shared with the joiner joint, where the screws go the other way. ADR 0005 still says the arm bases take the heads.
 - The tibia beam's screw holes to the tibia bracket aren't in the model yet.
 - Every printable part has a print face, and the 3MFs in `hardware/3d-parts/` export laid flat (`lay_on_print_faces`).
+
+2026-11-27: Foot redesign tested; arm base split in two; fresh exports and a print list.
+
+- **Foot** (`hexapotamaus-foot.sc`, see "What to build"):
+  - The first print works after light sanding. The touch switch lets go after about 1 mm.
+  - The M16 × 2 screw cap fitted first time. Its male thread is pushed in by `thread_push` 0.2.
+  - The loaded switch's pocket and clip are modelled (`switch_spacing`, `switch_window`, `touch_travel`), but the switch isn't fitted yet.
+  - Next: compare plunger friction in a new print orientation and in PETG, then design how the foot fixes to the tibia beam. The tibia beam still has the old KW12 pocket.
+- **Arm base split** (ADR 0005 updated):
+  - The coxa and femur arms keep the `Arm base`, with Ø3.2 holes. Screws thread into the joiner's Ø2.8 pilots.
+  - The new `Tibia arm base` component has Ø2.8 pilots and 0.2 mm nut recesses for the femur bracket joint.
+- **Exports:**
+  - Every leg part was re-exported to `hardware/3d-parts/`. The print faces had been lost and are set again.
+  - `hardware/3d-parts/print-list.md` lists the files and quantities for one leg.
+  - The old foot 3MFs are marked "don't print".
