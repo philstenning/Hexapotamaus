@@ -1,6 +1,12 @@
 import { ManualClock, createInProcessBus, type LegPosition } from "@hexapotamaus/protocol";
-import { DEFAULT_MAX_JOINT_SPEED_DEG_PER_S, startSimulatedLeg } from "@hexapotamaus/sim";
-import { describeLegConformance, type LegTarget } from "./index.ts";
+import { DEFAULT_MAX_JOINT_SPEED_DEG_PER_S, startSimulatedLeg, type SimulatedLeg } from "@hexapotamaus/sim";
+import { describeLegConformance, type InjectedFault, type LegTarget } from "./index.ts";
+
+/** Causes `fault` on a simulated leg, as the conformance suite asks. */
+function injectFault(sim: SimulatedLeg, fault: InjectedFault): void {
+  if (fault.kind === "limitSwitch") sim.setLimitSwitch(fault.joint, true);
+  else sim.injectServoError(fault.joint, fault.kind);
+}
 
 /**
  * The simulated leg on the in-process bus, on simulated time. Another
@@ -14,13 +20,12 @@ function simulatedLegInProcess(leg: LegPosition, neighbour: LegPosition): LegTar
     connect() {
       const bus = createInProcessBus();
       const clock = new ManualClock();
-      const legs = [
-        startSimulatedLeg({ transport: bus.connect(), clock, leg, initialAngles: { coxa: -3, femur: 4, tibia: 2 } }),
-        startSimulatedLeg({ transport: bus.connect(), clock, leg: neighbour }),
-      ];
+      const sim = startSimulatedLeg({ transport: bus.connect(), clock, leg, initialAngles: { coxa: -3, femur: 4, tibia: 2 } });
+      const legs = [sim, startSimulatedLeg({ transport: bus.connect(), clock, leg: neighbour })];
       return {
         transport: bus.connect(),
         clock,
+        injectFault: (fault) => injectFault(sim, fault),
         close: () => legs.forEach((l) => l.stop()),
       };
     },

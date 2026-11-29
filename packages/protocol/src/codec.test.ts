@@ -135,6 +135,7 @@ describe("status frame", () => {
     angles: { coxa: 10, femur: 15, tibia: -20 },
     state: LegState.Ready,
     switches: { ...noSwitches, footTouch: true },
+    setpointClamped: false,
   };
 
   it("matches the example in the protocol spec", () => {
@@ -161,7 +162,7 @@ describe("status frame", () => {
   it("round-trips every state and switch", () => {
     for (const state of [LegState.Uncalibrated, LegState.Ready, LegState.Hold, LegState.Fault]) {
       for (const sw of ["coxaLimit", "femurLimit", "tibiaLimit", "footTouch", "footLoaded"] as const) {
-        const value: LegStatus = { leg: 6, angles: { coxa: -1.5, femur: 90, tibia: -135.25 }, state, switches: { ...noSwitches, [sw]: true } };
+        const value: LegStatus = { leg: 6, angles: { coxa: -1.5, femur: 90, tibia: -135.25 }, state, switches: { ...noSwitches, [sw]: true }, setpointClamped: sw === "tibiaLimit" };
         expect(decodeLegStatus(encodeLegStatus(value))).toEqual(value);
       }
     }
@@ -173,11 +174,17 @@ describe("status frame", () => {
     expect(() => encodeLegStatus({ ...status, angles: { ...status.angles, tibia: -327.68 } })).toThrow(RangeError);
   });
 
-  it("ignores reserved switch bits", () => {
+  it("puts the setpoint clamped flag in bit 5", () => {
+    const clamped = encodeLegStatus({ ...status, setpointClamped: true });
+    expect(clamped.data[7]).toBe(0b10_1000);
+    expect(decodeLegStatus(clamped).setpointClamped).toBe(true);
+  });
+
+  it("ignores reserved bits", () => {
     const frame = encodeLegStatus(status);
     const data = Uint8Array.from(frame.data);
-    data[7] = 0xe8;
-    expect(decodeLegStatus({ id: frame.id, data }).switches).toEqual({ ...noSwitches, footTouch: true });
+    data[7] = 0xc8;
+    expect(decodeLegStatus({ id: frame.id, data })).toEqual(status);
   });
 
   it("rejects reserved states and wrong lengths", () => {
@@ -193,13 +200,14 @@ describe("decodeFrame", () => {
   it("decodes setpoint and status frames by ID", () => {
     const setpoint: JointSetpoint = { leg: 3, angles: { coxa: 1, femur: 2, tibia: 3 }, sequence: 9 };
     expect(decodeFrame(encodeJointSetpoint(setpoint))).toEqual({ kind: "jointSetpoint", ...setpoint });
-    const status: LegStatus = { leg: 3, angles: { coxa: 1, femur: 2, tibia: 3 }, state: LegState.Hold, switches: noSwitches };
+    const status: LegStatus = { leg: 3, angles: { coxa: 1, femur: 2, tibia: 3 }, state: LegState.Hold, switches: noSwitches, setpointClamped: false };
     expect(decodeFrame(encodeLegStatus(status))).toEqual({ kind: "legStatus", ...status });
   });
 
   it("returns undefined for IDs this version doesn't define", () => {
-    expect(decodeFrame({ id: 0x000, data: new Uint8Array(0) })).toBeUndefined();
+    expect(decodeFrame({ id: 0x001, data: new Uint8Array(0) })).toBeUndefined();
     expect(decodeFrame({ id: 0x7ff, data: new Uint8Array(8) })).toBeUndefined();
+    expect(decodeFrame({ id: 0x008, data: new Uint8Array(2) })).toBeUndefined();
     expect(decodeFrame({ id: canId(FunctionCode.JointSetpoint, 0), data: new Uint8Array(8) })).toBeUndefined();
   });
 

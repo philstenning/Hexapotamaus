@@ -2,8 +2,8 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import type { FootTargetRejectedMessage } from "@hexapotamaus/brain/viewer-feed-messages";
 import { forwardKinematics, type LegGeometry, type Point3 } from "@hexapotamaus/kinematics";
 import type { JointAngles, LegPosition, SwitchStates } from "@hexapotamaus/protocol";
-import type { FeedConnection, LegReport } from "./feed-client.ts";
-import { STATE_STYLES } from "./leg-state-styles.ts";
+import type { FeedConnection, LegReport, LegSession } from "./feed-client.ts";
+import { FAULT_LABELS, STATE_STYLES } from "./leg-state-styles.ts";
 
 const CONNECTION_LABELS: Record<FeedConnection, { text: string; badge: string }> = {
   connecting: { text: "Connecting…", badge: "bg-slate-700 text-slate-300" },
@@ -28,6 +28,8 @@ interface StatusPanelProps {
   selected: LegPosition | undefined;
   onSelect: (leg: LegPosition) => void;
   report: LegReport | undefined;
+  /** What the brain knows about the shown leg: chip ID, why it won't drive it, why it faulted. */
+  session: LegSession | undefined;
   live: boolean;
   /** How long ago the shown status arrived. */
   ageMs: number | undefined;
@@ -42,7 +44,8 @@ interface StatusPanelProps {
 }
 
 export function StatusPanel(props: StatusPanelProps) {
-  const { connection, geometry, legs, selected, onSelect, report, live, ageMs } = props;
+  const { connection, geometry, legs, selected, onSelect, report, session, live, ageMs } = props;
+  const fault = report?.state === "Fault" ? session?.fault : undefined;
   const connectionLabel = CONNECTION_LABELS[connection];
   return (
     <aside className="flex w-full shrink-0 flex-col gap-5 overflow-y-auto border-t border-slate-800 bg-slate-900 p-4 text-sm md:w-80 md:border-t-0 md:border-l">
@@ -73,6 +76,15 @@ export function StatusPanel(props: StatusPanelProps) {
               <span className={`rounded px-2 py-0.5 font-medium ${STATE_STYLES[report.state].badge}`}>{report.state}</span>
               <span className="text-slate-400">{STATE_STYLES[report.state].meaning}</span>
             </div>
+            {fault && (
+              <p className="mt-2 font-medium text-red-300">
+                {FAULT_LABELS[fault.fault]}
+                {fault.joint && ` (${fault.joint})`}
+              </p>
+            )}
+            {report.setpointClamped && <p className="mt-2 text-amber-300">Setpoint clamped to the joint ranges</p>}
+            {session?.problem && <p className="mt-2 text-red-300">{session.problem.message}</p>}
+            {session?.chipId && <p className="mt-2 font-mono text-xs text-slate-500">Chip ID {session.chipId}</p>}
             {!live && (
               <p className="mt-2 text-amber-300">
                 {connection === "connected" ? `No status for ${((ageMs ?? 0) / 1000).toFixed(1)} s` : "Last known: the brain is away"}

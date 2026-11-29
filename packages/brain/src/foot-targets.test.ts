@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { forwardKinematics, type JointRanges, type Point3 } from "@hexapotamaus/kinematics";
 import { ManualClock, createInProcessBus, decodeFrame, type CanFrame, type JointAngles } from "@hexapotamaus/protocol";
 import { startSimulatedLeg } from "@hexapotamaus/sim";
-import { UnreachableTargetError, createFootTargets, startControlLoop, startStatusMonitor } from "./index.ts";
+import { UnreachableTargetError, createFootTargets, startControlLoop, startLegSessions, startStatusMonitor } from "./index.ts";
+import { simulatedLegCalibrations } from "./simulated-leg-calibrations.ts";
 
 const geometry = { coxa: 50, femur: 90, tibia: 135, tibiaOffset: 0 };
 const ranges: JointRanges = { coxa: { min: -60, max: 60 }, femur: { min: -60, max: 90 }, tibia: { min: 0, max: 150 } };
@@ -21,7 +22,8 @@ function setup() {
   const brain = bus.connect();
   const monitor = startStatusMonitor(brain);
   const targets = createFootTargets({ geometry, ranges });
-  startControlLoop({ transport: brain, clock, setpoints: () => targets.setpoints() });
+  const sessions = startLegSessions({ transport: brain, clock, calibrations: simulatedLegCalibrations });
+  startControlLoop({ transport: brain, clock, setpoints: (now) => sessions.setpoints(targets.setpoints(), now) });
   return { clock, sent, monitor, targets };
 }
 
@@ -30,7 +32,7 @@ describe("foot targets", () => {
     const { clock, monitor, targets } = setup();
     const target = { x: 131.3, y: 17.7, z: -104.9 };
     targets.set(2, target);
-    await clock.sleep(1000);
+    await clock.sleep(6000); // about 100° of tibia from 0° at the 20°/s start-up speed
     const actual = forwardKinematics(geometry, monitor.latest(2)!.angles).foot;
     // The protocol carries 0.01° steps: at most ~0.05 mm at the foot.
     expect(distance(actual, target)).toBeLessThan(0.1);
@@ -39,7 +41,7 @@ describe("foot targets", () => {
   it("sends the joint angles at the protocol's full 0.01° precision, not whole degrees", async () => {
     const { clock, sent, targets } = setup();
     const angles = targets.set(2, { x: 131.3, y: 17.7, z: -104.9 });
-    await clock.sleep(20);
+    await clock.sleep(6000); // past the start-up ramp
     const last = sent.at(-1)!;
     for (const joint of ["coxa", "femur", "tibia"] as const) {
       expect(last[joint]).toBeCloseTo(angles[joint], 2);

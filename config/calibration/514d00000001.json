@@ -1,0 +1,9 @@
+{
+  "chipId": "514d00000001",
+  "leg": 1,
+  "joints": {
+    "coxa": { "servoId": 1, "direction": 1, "offset": 0, "scale": 1, "min": -60, "max": 60 },
+    "femur": { "servoId": 2, "direction": 1, "offset": 0, "scale": 1, "min": -60, "max": 90 },
+    "tibia": { "servoId": 3, "direction": 1, "offset": 0, "scale": 1, "min": 0, "max": 150 }
+  }
+}

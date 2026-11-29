@@ -4,3 +4,4 @@ export * from "./clock.ts";
 export * from "./ids.ts";
 export * from "./codec.ts";
 export * from "./timing.ts";
+export * from "./commands.ts";

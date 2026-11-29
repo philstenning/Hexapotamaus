@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { createFootTargets, startControlLoop, startStatusMonitor, startViewerFeed, type ViewerFeed } from "@hexapotamaus/brain";
+import { createFootTargets, startControlLoop, startLegSessions, startStatusMonitor, startViewerFeed, type ViewerFeed } from "@hexapotamaus/brain";
 import { forwardKinematics, type Point3 } from "@hexapotamaus/kinematics";
-import { LegState, createInProcessBus, encodeLegStatus, systemClock, type LegStatus } from "@hexapotamaus/protocol";
-import { startSimulatedLeg } from "@hexapotamaus/sim";
+import { LegState, createInProcessBus, encodeEmergencyStop, encodeLegStatus, systemClock, type LegStatus } from "@hexapotamaus/protocol";
+import { simulatedChipId, startSimulatedLeg } from "@hexapotamaus/sim";
 import { createFeedClient, type FeedClient } from "./feed-client.ts";
 
 // The viewer's side of the brain's WebSocket feed, against the brain's real feed server.
@@ -32,17 +32,28 @@ async function until(condition: () => boolean, timeoutMs = 2000): Promise<void> 
 const ranges = { coxa: { min: -60, max: 60 }, femur: { min: -60, max: 90 }, tibia: { min: 0, max: 150 } };
 const distance = (a: Point3, b: Point3) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
 
-/** A brain streaming foot targets to an error-free simulated leg 1, in real time. */
-async function startBrainWithSimulatedLeg() {
+const calibration = {
+  coxa: { servoId: 1, direction: 1, offset: 0, scale: 1, ...ranges.coxa },
+  femur: { servoId: 2, direction: 1, offset: 0, scale: 1, ...ranges.femur },
+  tibia: { servoId: 3, direction: 1, offset: 0, scale: 1, ...ranges.tibia },
+} as const;
+
+/**
+ * A brain streaming foot targets to an error-free simulated leg 1, in real time. The leg
+ * starts at the default stance, so the brain's slow start-up ramp is short.
+ */
+async function startBrainWithSimulatedLeg(options: { calibrated?: boolean } = {}) {
   const bus = createInProcessBus();
-  const sim = startSimulatedLeg({ transport: bus.connect(), clock: systemClock, leg: 1 });
+  const sim = startSimulatedLeg({ transport: bus.connect(), clock: systemClock, leg: 1, initialAngles: { coxa: 0, femur: 16, tibia: 109 } });
   const brain = bus.connect();
   const footTargets = createFootTargets({ geometry, ranges });
-  const loop = startControlLoop({ transport: brain, clock: systemClock, setpoints: () => footTargets.setpoints() });
-  const feed = await startViewerFeed({ statuses: startStatusMonitor(brain), setpoints: loop, footTargets, geometry, port: 0 });
+  const records = options.calibrated === false ? [] : [{ chipId: simulatedChipId(1), leg: 1 as const, joints: calibration }];
+  const sessions = startLegSessions({ transport: brain, clock: systemClock, calibrations: (chipId) => records.find((r) => r.chipId === chipId) });
+  const loop = startControlLoop({ transport: brain, clock: systemClock, setpoints: (now) => sessions.setpoints(footTargets.setpoints(), now) });
+  const feed = await startViewerFeed({ statuses: startStatusMonitor(brain), setpoints: loop, sessions, footTargets, geometry, port: 0 });
   feeds.push(feed);
-  stops.push(() => loop.stop(), () => sim.stop());
-  return { feed };
+  stops.push(() => loop.stop(), () => sessions.stop(), () => sim.stop());
+  return { feed, emergencyStop: () => bus.connect().send(encodeEmergencyStop()) };
 }
 
 let stops: (() => void)[] = [];
@@ -66,8 +77,8 @@ describe("feed client", () => {
     await until(() => client!.getSnapshot().geometry !== undefined);
     expect(client.getSnapshot()).toMatchObject({ connection: "connected", geometry, legs: {} });
 
-    brain.report({ leg: 2, angles: { coxa: 1, femur: 2, tibia: 3 }, state: LegState.Ready, switches });
-    brain.report({ leg: 2, angles: { coxa: 4, femur: 5, tibia: 6 }, state: LegState.Hold, switches });
+    brain.report({ leg: 2, angles: { coxa: 1, femur: 2, tibia: 3 }, state: LegState.Ready, switches, setpointClamped: false });
+    brain.report({ leg: 2, angles: { coxa: 4, femur: 5, tibia: 6 }, state: LegState.Hold, switches, setpointClamped: false });
     await until(() => client!.getSnapshot().legs[2]?.state === "Hold");
     expect(client.getSnapshot().legs[2]).toMatchObject({ leg: 2, angles: { coxa: 4, femur: 5, tibia: 6 }, state: "Hold", switches });
     expect(updates.length).toBeGreaterThanOrEqual(3);
@@ -77,7 +88,7 @@ describe("feed client", () => {
     const first = await startBrain();
     client = createFeedClient({ url: first.feed.url, retryMs: RETRY_MS });
     await until(() => client!.getSnapshot().geometry !== undefined);
-    first.report({ leg: 1, angles: { coxa: 10, femur: 0, tibia: 0 }, state: LegState.Ready, switches });
+    first.report({ leg: 1, angles: { coxa: 10, femur: 0, tibia: 0 }, state: LegState.Ready, switches, setpointClamped: false });
     await until(() => client!.getSnapshot().legs[1] !== undefined);
 
     await first.feed.close();
@@ -90,7 +101,7 @@ describe("feed client", () => {
     await until(() => client!.getSnapshot().connection === "connected" && client!.getSnapshot().geometry?.tibia === 140);
     expect(client.getSnapshot().legs).toEqual({});
 
-    second.report({ leg: 1, angles: { coxa: -5, femur: 0, tibia: 0 }, state: LegState.Fault, switches });
+    second.report({ leg: 1, angles: { coxa: -5, femur: 0, tibia: 0 }, state: LegState.Fault, switches, setpointClamped: false });
     await until(() => client!.getSnapshot().legs[1]?.state === "Fault");
   });
 
@@ -152,6 +163,26 @@ describe("feed client", () => {
     client.setFootTarget(1, { x: 130, y: 0, z: -110 });
     await until(() => client!.getSnapshot().footTargets[1] !== undefined);
     expect(client.getSnapshot().rejection).toBeUndefined();
+  });
+
+  it("shows each leg's chip ID, and why it faulted", async () => {
+    const brain = await startBrainWithSimulatedLeg();
+    client = createFeedClient({ url: brain.feed.url, retryMs: RETRY_MS });
+    await until(() => client!.getSnapshot().legs[1]?.state === "Ready");
+    expect(client.getSnapshot().sessions[1]).toMatchObject({ chipId: simulatedChipId(1) });
+    expect(client.getSnapshot().sessions[1]?.problem).toBeUndefined();
+
+    brain.emergencyStop();
+    await until(() => client!.getSnapshot().legs[1]?.state === "Fault" && client!.getSnapshot().sessions[1]?.fault !== undefined);
+    expect(client.getSnapshot().sessions[1]?.fault).toEqual({ fault: "EmergencyStop" });
+  });
+
+  it("shows why the brain won't drive a leg", async () => {
+    const brain = await startBrainWithSimulatedLeg({ calibrated: false });
+    client = createFeedClient({ url: brain.feed.url, retryMs: RETRY_MS });
+    await until(() => client!.getSnapshot().sessions[1]?.problem !== undefined);
+    expect(client.getSnapshot().sessions[1]?.problem).toMatchObject({ kind: "noCalibration" });
+    expect(client.getSnapshot().legs[1]?.state).toBe("Uncalibrated");
   });
 
   it("can't set a foot target while disconnected", async () => {

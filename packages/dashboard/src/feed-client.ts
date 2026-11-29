@@ -1,5 +1,6 @@
 import type {
   FootTargetRejectedMessage,
+  LegSessionMessage,
   LegStatusMessage,
   ViewerFeedMessage,
   ViewerRequest,
@@ -12,6 +13,9 @@ export type FeedConnection = "connecting" | "connected" | "disconnected" | "clos
 /** One leg's newest status, and when it arrived (performance.now(), in ms). */
 export type LegReport = Omit<LegStatusMessage, "type"> & { readonly receivedAt: number };
 
+/** What the brain knows about a leg beyond its status: its chip ID, why it won't drive it, why it faulted. */
+export type LegSession = Omit<LegSessionMessage, "type">;
+
 export interface FeedSnapshot {
   /** "disconnected" means waiting to try again; "closed" means the client was closed. */
   readonly connection: FeedConnection;
@@ -19,6 +23,8 @@ export interface FeedSnapshot {
   readonly geometry: LegGeometry | undefined;
   /** Every leg the current brain has reported. Kept while disconnected; cleared when a brain says hello. */
   readonly legs: Partial<Record<LegPosition, LegReport>>;
+  /** Each leg's session, from the brain. */
+  readonly sessions: Partial<Record<LegPosition, LegSession>>;
   /** Each leg's newest joint setpoint from the brain: its commanded joint angles. */
   readonly commanded: Partial<Record<LegPosition, JointAngles>>;
   /** Each leg's foot target, from any viewer, once the brain has accepted it. */
@@ -55,7 +61,7 @@ export interface FeedClientOptions {
 export function createFeedClient(options: FeedClientOptions): FeedClient {
   const retryMs = options.retryMs ?? 1000;
   const listeners = new Set<() => void>();
-  const fresh = { legs: {}, commanded: {}, footTargets: {}, rejection: undefined } as const;
+  const fresh = { legs: {}, sessions: {}, commanded: {}, footTargets: {}, rejection: undefined } as const;
   let snapshot: FeedSnapshot = { connection: "connecting", geometry: undefined, ...fresh };
   let socket: WebSocket | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
@@ -74,6 +80,11 @@ export function createFeedClient(options: FeedClientOptions): FeedClient {
       case "legStatus": {
         const { type: _, ...status } = message;
         update({ legs: { ...snapshot.legs, [status.leg]: { ...status, receivedAt: performance.now() } } });
+        break;
+      }
+      case "legSession": {
+        const { type: _, ...session } = message;
+        update({ sessions: { ...snapshot.sessions, [session.leg]: session } });
         break;
       }
       case "legSetpoint":

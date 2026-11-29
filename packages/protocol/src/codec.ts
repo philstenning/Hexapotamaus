@@ -1,17 +1,16 @@
 import type { CanFrame } from "./frame.ts";
-import { FunctionCode, assertLegPosition, canId, isLegPosition, parseCanId, type LegPosition } from "./ids.ts";
+import { FunctionCode, assertLegPosition, canId, isLegPosition, parseCanId, BROADCAST_NODE, type LegPosition } from "./ids.ts";
+import {
+  decodeCommand,
+  decodeCommandReply,
+  decodeFaultReport,
+  type CommandReply,
+  type DecodedCommand,
+  type FaultReport,
+} from "./commands.ts";
+import { ProtocolError, expectLegFrame, readAngles, viewOf, writeAngles, type JointAngles } from "./wire.ts";
 
-/** A frame with a known ID that breaks the protocol spec. Receivers ignore such frames. */
-export class ProtocolError extends Error {
-  override name = "ProtocolError";
-}
-
-/** Joint angles in degrees, always in this order on the wire. */
-export interface JointAngles {
-  readonly coxa: number;
-  readonly femur: number;
-  readonly tibia: number;
-}
+export { ProtocolError, JOINTS, MAX_JOINT_ANGLE_DEG, type Joint, type JointAngles } from "./wire.ts";
 
 export interface JointSetpoint {
   readonly leg: LegPosition;
@@ -52,14 +51,18 @@ export interface LegStatus {
   readonly angles: JointAngles;
   readonly state: LegState;
   readonly switches: SwitchStates;
+  /** The leg is following a setpoint it clamped into the joints' allowed ranges. */
+  readonly setpointClamped: boolean;
 }
 
-export type Message = ({ kind: "jointSetpoint" } & JointSetpoint) | ({ kind: "legStatus" } & LegStatus);
+export type Message =
+  | { kind: "emergencyStop" }
+  | ({ kind: "faultReport" } & FaultReport)
+  | ({ kind: "jointSetpoint" } & JointSetpoint)
+  | ({ kind: "legStatus" } & LegStatus)
+  | ({ kind: "command" } & DecodedCommand)
+  | ({ kind: "commandReply" } & CommandReply);
 
-const ANGLE_STEPS_PER_DEG = 100;
-const MAX_RAW_ANGLE = 32_767;
-const RESERVED_RAW_ANGLE = -32_768;
-export const MAX_JOINT_ANGLE_DEG = MAX_RAW_ANGLE / ANGLE_STEPS_PER_DEG;
 export const SEQUENCE_MODULUS = 0x1_0000;
 const FRAME_LENGTH = 8;
 
@@ -96,7 +99,7 @@ export function encodeJointSetpoint(setpoint: JointSetpoint): CanFrame {
 }
 
 export function decodeJointSetpoint(frame: CanFrame): JointSetpoint {
-  const leg = expectFrame(frame, FunctionCode.JointSetpoint, "joint setpoint");
+  const leg = expectLegFrame(frame, FunctionCode.JointSetpoint, "joint setpoint", FRAME_LENGTH);
   const view = viewOf(frame);
   return { leg, angles: readAngles(view), sequence: view.getUint16(6, true) };
 }
@@ -110,13 +113,18 @@ export function encodeLegStatus(status: LegStatus): CanFrame {
   const { coxaLimit, femurLimit, tibiaLimit, footTouch, footLoaded } = status.switches;
   view.setUint8(
     7,
-    (+coxaLimit << 0) | (+femurLimit << 1) | (+tibiaLimit << 2) | (+footTouch << 3) | (+footLoaded << 4),
+    (+coxaLimit << 0) |
+      (+femurLimit << 1) |
+      (+tibiaLimit << 2) |
+      (+footTouch << 3) |
+      (+footLoaded << 4) |
+      (+status.setpointClamped << 5),
   );
   return { id: statusId(status.leg), data };
 }
 
 export function decodeLegStatus(frame: CanFrame): LegStatus {
-  const leg = expectFrame(frame, FunctionCode.Status, "status");
+  const leg = expectLegFrame(frame, FunctionCode.Status, "status", FRAME_LENGTH);
   const view = viewOf(frame);
   const state = view.getUint8(6);
   if (!isLegState(state)) throw new ProtocolError(`status frame has reserved leg state ${state}`);
@@ -132,6 +140,7 @@ export function decodeLegStatus(frame: CanFrame): LegStatus {
       footTouch: (bits & 0b0_1000) !== 0,
       footLoaded: (bits & 0b1_0000) !== 0,
     },
+    setpointClamped: (bits & 0b10_0000) !== 0,
   };
 }
 
@@ -142,12 +151,20 @@ export function decodeLegStatus(frame: CanFrame): LegStatus {
  */
 export function decodeFrame(frame: CanFrame): Message | undefined {
   const { functionCode, node } = parseCanId(frame.id);
+  if (functionCode === FunctionCode.EmergencyStop) return node === BROADCAST_NODE ? { kind: "emergencyStop" } : undefined;
+  if (functionCode === FunctionCode.Command && node === BROADCAST_NODE) return { kind: "command", ...decodeCommand(frame) };
   if (!isLegPosition(node)) return undefined;
   switch (functionCode) {
+    case FunctionCode.FaultReport:
+      return { kind: "faultReport", ...decodeFaultReport(frame) };
     case FunctionCode.JointSetpoint:
       return { kind: "jointSetpoint", ...decodeJointSetpoint(frame) };
     case FunctionCode.Status:
       return { kind: "legStatus", ...decodeLegStatus(frame) };
+    case FunctionCode.Command:
+      return { kind: "command", ...decodeCommand(frame) };
+    case FunctionCode.CommandReply:
+      return { kind: "commandReply", ...decodeCommandReply(frame) };
     default:
       return undefined;
   }
@@ -155,46 +172,4 @@ export function decodeFrame(frame: CanFrame): Message | undefined {
 
 function isLegState(value: number): value is LegState {
   return Number.isInteger(value) && value >= LegState.Uncalibrated && value <= LegState.Fault;
-}
-
-function expectFrame(frame: CanFrame, functionCode: number, name: string): LegPosition {
-  const { functionCode: actual, node } = parseCanId(frame.id);
-  if (actual !== functionCode || !isLegPosition(node)) {
-    throw new ProtocolError(`ID 0x${frame.id.toString(16).padStart(3, "0")} is not a ${name} frame`);
-  }
-  if (frame.data.length !== FRAME_LENGTH) {
-    throw new ProtocolError(`${name} frame has ${frame.data.length} data bytes, expected ${FRAME_LENGTH}`);
-  }
-  return node;
-}
-
-function viewOf(frame: CanFrame): DataView {
-  return new DataView(frame.data.buffer, frame.data.byteOffset, frame.data.byteLength);
-}
-
-function encodeAngle(name: string, degrees: number): number {
-  const raw = Math.round(degrees * ANGLE_STEPS_PER_DEG);
-  if (!Number.isFinite(raw) || raw > MAX_RAW_ANGLE || raw < -MAX_RAW_ANGLE) {
-    throw new RangeError(`${name} joint angle ${degrees}° is outside ±${MAX_JOINT_ANGLE_DEG}°`);
-  }
-  return raw;
-}
-
-function decodeAngle(name: string, raw: number): number {
-  if (raw === RESERVED_RAW_ANGLE) throw new ProtocolError(`${name} joint angle uses the reserved value 0x8000`);
-  return raw / ANGLE_STEPS_PER_DEG;
-}
-
-function writeAngles(view: DataView, angles: JointAngles): void {
-  view.setInt16(0, encodeAngle("coxa", angles.coxa), true);
-  view.setInt16(2, encodeAngle("femur", angles.femur), true);
-  view.setInt16(4, encodeAngle("tibia", angles.tibia), true);
-}
-
-function readAngles(view: DataView): JointAngles {
-  return {
-    coxa: decodeAngle("coxa", view.getInt16(0, true)),
-    femur: decodeAngle("femur", view.getInt16(2, true)),
-    tibia: decodeAngle("tibia", view.getInt16(4, true)),
-  };
 }

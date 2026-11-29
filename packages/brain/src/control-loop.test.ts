@@ -90,11 +90,11 @@ describe("status monitor", () => {
     const seen: number[] = [];
     monitor.onStatus((s) => seen.push(s.leg));
     const switches = { coxaLimit: false, femurLimit: false, tibiaLimit: false, footTouch: false, footLoaded: false };
-    probe.send(encodeLegStatus({ leg: 1, angles: pose, state: LegState.Ready, switches }));
-    probe.send(encodeLegStatus({ leg: 1, angles: { ...pose, coxa: 9 }, state: LegState.Hold, switches }));
+    probe.send(encodeLegStatus({ leg: 1, angles: pose, state: LegState.Ready, switches, setpointClamped: false }));
+    probe.send(encodeLegStatus({ leg: 1, angles: { ...pose, coxa: 9 }, state: LegState.Hold, switches, setpointClamped: false }));
     probe.send(encodeJointSetpoint({ leg: 1, angles: pose, sequence: 0 }));
     probe.send({ id: 0x019, data: new Uint8Array(3) });
-    expect(monitor.latest(1)).toEqual({ leg: 1, angles: { ...pose, coxa: 9 }, state: LegState.Hold, switches });
+    expect(monitor.latest(1)).toEqual({ leg: 1, angles: { ...pose, coxa: 9 }, state: LegState.Hold, switches, setpointClamped: false });
     expect(monitor.latest(2)).toBeUndefined();
     expect(seen).toEqual([1, 1]);
   });

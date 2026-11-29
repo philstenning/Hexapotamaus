@@ -59,15 +59,20 @@ In one terminal, start the simulated leg (leg 1 by default):
 pnpm sim                      # or: pnpm sim --leg 1 --leg 2
 ```
 
-In another, run the brain. It streams setpoints to leg 1 and prints the leg's status four times a second:
+In another, run the brain. It finds the leg's joint calibration by its chip ID in `config/calibration/<chip ID>.json` and uploads it, then streams setpoints to leg 1, starting from where the leg reports it is and ramping slowly (20°/s) to the wanted pose. It prints the leg's status four times a second, and what happens to the leg session (chip ID, calibration upload, faults) on stderr:
 
 ```sh
 pnpm brain                            # every joint sweeps ±20° at 1 Hz around the default stance
-pnpm brain --pose=10,15,-20           # holds one pose (use "=" so negative angles aren't read as options)
-pnpm brain --leg 2 --duration 5 --json   # every status frame as a JSON line, for 5 s
+pnpm brain --pose=-10,15,20           # holds one pose (use "=" so negative angles aren't read as options)
+pnpm brain --leg 1 --duration 5 --json   # every status frame as a JSON line, for 5 s
+pnpm brain --startup-speed 60         # a faster start-up ramp
 ```
 
 Both default to `--interface vcan0`. The same commands work on the real bus with `--interface can0`.
+
+`config/calibration/` holds a calibration only for simulated leg 1 (chip `514d00000001`). A simulated leg started at another position has another chip ID, so the brain reports that it has no calibration for it and leaves it Uncalibrated: copy the file, changing `chipId` and `leg`, to drive it.
+
+While `pnpm sim` runs you can cause faults by typing on its standard input, naming a leg by its position: `fault 1 limitSwitch femur`, `fault 1 overTemperature tibia`, `fault 1 stall coxa`, and `release 1 femur` to let a limit switch go. A faulted simulated leg stays faulted until you restart `pnpm sim`.
 
 The brain also serves the viewer feed on `ws://127.0.0.1:8787`. To watch the leg in the browser, see [docs/viewer.md](viewer.md).
 
@@ -77,14 +82,16 @@ The brain also serves the viewer feed on `ws://127.0.0.1:8787`. To watch the leg
 candump vcan0
 ```
 
-With the brain holding leg 1 at coxa 10°, femur 15°, tibia −20° (`pnpm brain --pose=10,15,-20`), you see the joint setpoint frames (`011`), with the sequence number counting up in the last two bytes, and the leg's status frames (`019`), each about every 20 ms. Compare them with the examples in [the protocol spec](protocol.md):
+With the brain holding leg 1 at coxa −10°, femur 15°, tibia 20° (`pnpm brain --pose=-10,15,20`), once the start-up ramp has arrived, you see the joint setpoint frames (`011`), with the sequence number counting up in the last two bytes, and the leg's status frames (`019`), each about every 20 ms. Compare them with the examples in [the protocol spec](protocol.md):
 
 ```
-  vcan0  011   [8]  E8 03 DC 05 30 F8 18 00
-  vcan0  019   [8]  E8 03 DC 05 30 F8 01 00
-  vcan0  011   [8]  E8 03 DC 05 30 F8 19 00
-  vcan0  019   [8]  E8 03 DC 05 30 F8 01 00
+  vcan0  011   [8]  18 FC DC 05 D0 07 18 01
+  vcan0  019   [8]  18 FC DC 05 D0 07 01 00
+  vcan0  011   [8]  18 FC DC 05 D0 07 19 01
+  vcan0  019   [8]  18 FC DC 05 D0 07 01 00
 ```
+
+When the brain starts, before the setpoints, you see it ask for the leg's chip ID (`021 [1] 05`), the identity reply (`029`) and the six calibration commands (`021`), each with its reply.
 
 `candump -td vcan0` adds the time between frames.
 

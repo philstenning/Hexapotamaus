@@ -24,7 +24,7 @@ function simulatedLegOnVcan(leg: LegPosition, neighbour: LegPosition): LegTarget
       const sim = spawn(
         process.execPath,
         [SIM_CLI, "--interface", INTERFACE, "--leg", String(leg), "--leg", String(neighbour), "--initial-angles=-3,4,2"],
-        { stdio: ["ignore", "pipe", "inherit"] },
+        { stdio: ["pipe", "pipe", "inherit"] },
       );
       const exited = new Promise((resolve) => sim.on("exit", resolve));
       await new Promise<void>((resolve, reject) => {
@@ -35,6 +35,9 @@ function simulatedLegOnVcan(leg: LegPosition, neighbour: LegPosition): LegTarget
       return {
         transport,
         clock: systemClock,
+        injectFault(fault) {
+          sim.stdin.write(`fault ${leg} ${fault.kind} ${fault.joint}\n`);
+        },
         async close() {
           transport.close();
           sim.kill();

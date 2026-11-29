@@ -4,7 +4,15 @@
 //   node packages/brain/src/cli.ts [--interface vcan0] [--leg 1]
 //                                  [--pose=coxa,femur,tibia | --foot=x,y,z] [--duration seconds] [--json]
 //                                  [--geometry config/leg-geometry.json] [--joint-ranges config/joint-ranges.json]
+//                                  [--calibrations config/calibration] [--startup-speed 20]
 //                                  [--feed-port 8787] [--feed-host 127.0.0.1]
+//
+// The brain sends a leg nothing until it has heard from it (ADR 0007). It asks the leg
+// for its chip ID, uploads the joint calibration from <--calibrations>/<chip ID>.json,
+// and once the leg is Ready starts from the joint angles it reports, ramping to the
+// wanted pose at --startup-speed (°/s). A held leg is resumed the same way. A chip ID
+// with no calibration file, or a file made for another leg position, is reported and
+// the leg is left Uncalibrated.
 //
 // Without --pose or --foot, every joint sweeps ±20° at 1 Hz around the default stance.
 // --foot aims the foot at a point in the leg's frame (mm), through inverse kinematics
@@ -29,10 +37,13 @@ import {
 } from "@hexapotamaus/protocol";
 import { socketCanProblem, openSocketCan } from "@hexapotamaus/socketcan";
 import {
+  DEFAULT_STARTUP_SPEED_DEG_PER_S,
   DEFAULT_VIEWER_FEED_PORT,
   UnreachableTargetError,
+  calibrationDirectory,
   createFootTargets,
   startControlLoop,
+  startLegSessions,
   startStatusMonitor,
   startViewerFeed,
   type ViewerFeed,
@@ -40,12 +51,14 @@ import {
 
 const DEFAULT_GEOMETRY_FILE = fileURLToPath(new URL("../../../config/leg-geometry.json", import.meta.url));
 const DEFAULT_JOINT_RANGES_FILE = fileURLToPath(new URL("../../../config/joint-ranges.json", import.meta.url));
+const DEFAULT_CALIBRATIONS_DIR = fileURLToPath(new URL("../../../config/calibration", import.meta.url));
 
 function usage(message: string): never {
   console.error(`${message}
 usage: node packages/brain/src/cli.ts [--interface vcan0] [--leg 1]
                                       [--pose=coxa,femur,tibia | --foot=x,y,z] [--duration seconds] [--json]
                                       [--geometry config/leg-geometry.json] [--joint-ranges config/joint-ranges.json]
+                                      [--calibrations config/calibration] [--startup-speed ${DEFAULT_STARTUP_SPEED_DEG_PER_S}]
                                       [--feed-port ${DEFAULT_VIEWER_FEED_PORT}] [--feed-host 127.0.0.1]`);
   process.exit(2);
 }
@@ -62,6 +75,8 @@ try {
       json: { type: "boolean", default: false },
       geometry: { type: "string", default: DEFAULT_GEOMETRY_FILE },
       "joint-ranges": { type: "string", default: DEFAULT_JOINT_RANGES_FILE },
+      calibrations: { type: "string", default: DEFAULT_CALIBRATIONS_DIR },
+      "startup-speed": { type: "string", default: String(DEFAULT_STARTUP_SPEED_DEG_PER_S) },
       "feed-port": { type: "string", default: String(DEFAULT_VIEWER_FEED_PORT) },
       "feed-host": { type: "string", default: "127.0.0.1" },
     },
@@ -100,6 +115,9 @@ if (parsed.foot !== undefined) {
 
 const durationMs = parsed.duration === undefined ? undefined : Number(parsed.duration) * 1000;
 if (durationMs !== undefined && !(durationMs > 0)) usage("duration must be a positive number of seconds");
+
+const startupSpeedDegPerS = Number(parsed["startup-speed"]);
+if (!(startupSpeedDegPerS > 0)) usage("start-up speed must be a positive number of degrees a second");
 
 const feedPort = Number(parsed["feed-port"]);
 if (!Number.isInteger(feedPort) || feedPort < 0 || feedPort > 65_535) usage(`bad feed port "${parsed["feed-port"]}"`);
@@ -168,10 +186,21 @@ const start = systemClock.now();
 const setpointAt = (now: number) => footTargets.get(legPosition)?.angles ?? pose ?? sweep(now - start);
 
 const monitor = startStatusMonitor(transport);
-const loop = startControlLoop({ transport, clock: systemClock, setpoints: (now) => ({ [legPosition]: setpointAt(now), ...footTargets.setpoints() }) });
+const sessions = startLegSessions({
+  transport,
+  clock: systemClock,
+  calibrations: calibrationDirectory(parsed.calibrations),
+  startupSpeedDegPerS,
+});
+sessions.onEvent((event) => console.error(event.message));
+const loop = startControlLoop({
+  transport,
+  clock: systemClock,
+  setpoints: (now) => sessions.setpoints({ [legPosition]: setpointAt(now), ...footTargets.setpoints() }, now),
+});
 let feed: ViewerFeed;
 try {
-  feed = await startViewerFeed({ statuses: monitor, setpoints: loop, footTargets, geometry, port: feedPort, host: parsed["feed-host"] });
+  feed = await startViewerFeed({ statuses: monitor, setpoints: loop, sessions, footTargets, geometry, port: feedPort, host: parsed["feed-host"] });
 } catch (error) {
   console.error(`can't start the viewer feed: ${(error as Error).message}`);
   loop.stop();
@@ -193,11 +222,11 @@ if (parsed.json) {
   console.error(`brain streaming setpoints to leg ${leg} on ${iface}${what}`);
   stopPrinting = systemClock.setInterval(() => {
     const status = monitor.latest(legPosition);
-    const setpoint = setpointAt(systemClock.now());
+    const setpoint = setpointAt(systemClock.now()); // the wanted pose; the leg ramps to it slowly at first
     const line = status
       ? `${legStateName(status.state).padEnd(12)} coxa ${formatAngle(status.angles.coxa)} femur ${formatAngle(status.angles.femur)} tibia ${formatAngle(status.angles.tibia)}`
       : "no status yet".padEnd(12);
-    console.log(`leg ${leg}  ${line}   setpoint ${formatAngle(setpoint.coxa)} ${formatAngle(setpoint.femur)} ${formatAngle(setpoint.tibia)}`);
+    console.log(`leg ${leg}  ${line}   wanted ${formatAngle(setpoint.coxa)} ${formatAngle(setpoint.femur)} ${formatAngle(setpoint.tibia)}`);
   }, 250);
 }
 
@@ -206,6 +235,7 @@ function stop(): void {
   cancelDuration();
   loop.stop();
   stopPrinting();
+  sessions.stop();
   monitor.stop();
   void feed.close();
   transport.close();

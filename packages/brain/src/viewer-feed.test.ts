@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { LegState, ManualClock, createInProcessBus, encodeLegStatus, type LegStatus } from "@hexapotamaus/protocol";
+import { LegState, ManualClock, createInProcessBus, encodeEmergencyStop, encodeLegStatus, type LegStatus } from "@hexapotamaus/protocol";
+import { simulatedChipId, startSimulatedLeg } from "@hexapotamaus/sim";
 import {
   createFootTargets,
   startControlLoop,
+  startLegSessions,
   startStatusMonitor,
   startViewerFeed,
   type ViewerFeed,
@@ -57,14 +59,14 @@ describe("viewer feed", () => {
     const viewer = await connectViewer(feed.url);
     await viewer.waitFor(1);
 
-    report({ leg: 3, angles: { coxa: 1.5, femur: -20, tibia: 100.25 }, state: LegState.Ready, switches });
-    report({ leg: 3, angles: { coxa: 2, femur: -20, tibia: 100 }, state: LegState.Fault, switches });
+    report({ leg: 3, angles: { coxa: 1.5, femur: -20, tibia: 100.25 }, state: LegState.Ready, switches, setpointClamped: true });
+    report({ leg: 3, angles: { coxa: 2, femur: -20, tibia: 100 }, state: LegState.Fault, switches, setpointClamped: false });
     await viewer.waitFor(3);
 
     expect(viewer.messages).toEqual([
       { type: "hello", geometry },
-      { type: "legStatus", leg: 3, angles: { coxa: 1.5, femur: -20, tibia: 100.25 }, state: "Ready", switches },
-      { type: "legStatus", leg: 3, angles: { coxa: 2, femur: -20, tibia: 100 }, state: "Fault", switches },
+      { type: "legStatus", leg: 3, angles: { coxa: 1.5, femur: -20, tibia: 100.25 }, state: "Ready", switches, setpointClamped: true },
+      { type: "legStatus", leg: 3, angles: { coxa: 2, femur: -20, tibia: 100 }, state: "Fault", switches, setpointClamped: false },
     ]);
   });
 
@@ -77,7 +79,7 @@ describe("viewer feed", () => {
 
     first.socket.close();
     await first.closed;
-    report({ leg: 1, angles: { coxa: 0, femur: 0, tibia: 0 }, state: LegState.Hold, switches });
+    report({ leg: 1, angles: { coxa: 0, femur: 0, tibia: 0 }, state: LegState.Hold, switches, setpointClamped: false });
     await second.waitFor(2);
     expect(second.messages[1]).toMatchObject({ type: "legStatus", leg: 1, state: "Hold" });
     expect(first.messages).toHaveLength(1);
@@ -163,6 +165,36 @@ describe("viewer feed", () => {
     await viewer.waitFor(2);
     expect(viewer.messages[1]).toMatchObject({ type: "footTargetRejected", reason: "invalidRequest" });
     expect(footTargets.setpoints()).toEqual({});
+  });
+
+  it("tells every viewer each leg's session: its chip ID, why the brain won't drive it, and its fault", async () => {
+    const bus = createInProcessBus();
+    const clock = new ManualClock();
+    startSimulatedLeg({ transport: bus.connect(), clock, leg: 2 });
+    const brain = bus.connect();
+    const sessions = startLegSessions({ transport: brain, clock, calibrations: () => undefined });
+    feed = await startViewerFeed({ statuses: startStatusMonitor(brain), sessions, geometry, port: 0 });
+    const viewer = await connectViewer(feed.url);
+    await viewer.waitFor(1);
+
+    await clock.sleep(20);
+    const session = () => viewer.messages.filter((m) => m.type === "legSession").at(-1);
+    await until(() => session()?.problem !== undefined);
+    expect(session()).toEqual({
+      type: "legSession",
+      leg: 2,
+      chipId: simulatedChipId(2),
+      problem: { kind: "noCalibration", message: expect.stringMatching(/no joint calibration/) },
+    });
+
+    bus.connect().send(encodeEmergencyStop());
+    await until(() => session()?.fault !== undefined);
+    expect(session()).toMatchObject({ leg: 2, fault: { fault: "EmergencyStop" } });
+
+    // A viewer that connects later is told at once.
+    const late = await connectViewer(feed.url);
+    await until(() => late.messages.some((m) => m.type === "legSession"));
+    expect(late.messages[1]).toMatchObject({ type: "legSession", leg: 2, chipId: simulatedChipId(2), fault: { fault: "EmergencyStop" } });
   });
 
   it("refuses foot targets when the brain isn't taking them", async () => {

@@ -1,18 +1,24 @@
 // Runs simulated legs on a Linux CAN interface, as separate nodes on the bus.
 //
-//   node packages/sim/src/cli.ts [--interface vcan0] [--leg 1] [--leg 2 ...]
+//   node packages/sim/src/cli.ts [--interface vcan0] [--leg 1] [--leg 2 ...] [--chip-id 514d00000001]
 //                                [--initial-angles=coxa,femur,tibia] [--max-speed 180]
 //
 // Prints "ready" on stdout once every leg is on the bus. Stops on Ctrl-C or SIGTERM.
+// Each leg's chip ID is 514d then its leg position, unless --chip-id gives one (one leg only).
+//
+// Faults can be caused by typing lines on stdin, naming the leg by its current position:
+//   fault <leg> limitSwitch|overTemperature|stall <coxa|femur|tibia>
+//   release <leg> <coxa|femur|tibia>        (lets a limit switch go)
 
+import { createInterface } from "node:readline";
 import { parseArgs } from "node:util";
-import { assertLegPosition, systemClock, type JointAngles, type LegPosition } from "@hexapotamaus/protocol";
+import { JOINTS, assertLegPosition, isChipId, systemClock, type Joint, type JointAngles, type LegPosition } from "@hexapotamaus/protocol";
 import { socketCanProblem, openSocketCan } from "@hexapotamaus/socketcan";
 import { DEFAULT_MAX_JOINT_SPEED_DEG_PER_S, startSimulatedLeg, type SimulatedLeg } from "./index.ts";
 
 function usage(message: string): never {
   console.error(`${message}
-usage: node packages/sim/src/cli.ts [--interface vcan0] [--leg 1] [--leg 2 ...]
+usage: node packages/sim/src/cli.ts [--interface vcan0] [--leg 1] [--leg 2 ...] [--chip-id 514d00000001]
                                     [--initial-angles=coxa,femur,tibia] [--max-speed ${DEFAULT_MAX_JOINT_SPEED_DEG_PER_S}]`);
   process.exit(2);
 }
@@ -32,6 +38,7 @@ try {
       leg: { type: "string", multiple: true, default: ["1"] },
       "initial-angles": { type: "string" },
       "max-speed": { type: "string" },
+      "chip-id": { type: "string" },
     },
   }).values;
 } catch (error) {
@@ -52,6 +59,10 @@ const initialAngles = parsed["initial-angles"] === undefined ? undefined : parse
 const maxJointSpeedDegPerS = parsed["max-speed"] === undefined ? undefined : Number(parsed["max-speed"]);
 if (maxJointSpeedDegPerS !== undefined && !(maxJointSpeedDegPerS > 0)) usage("max speed must be a positive number");
 
+const chipId = parsed["chip-id"];
+if (chipId !== undefined && !isChipId(chipId)) usage(`chip ID must be 12 lowercase hex digits, not "${chipId}"`);
+if (chipId !== undefined && legs.length > 1) usage("--chip-id is for one leg only");
+
 const problem = socketCanProblem(iface);
 if (problem) {
   console.error(`can't run the simulated leg: ${problem}`);
@@ -63,7 +74,7 @@ try {
   for (const leg of legs) {
     // Each leg is its own node, as each real leg controller is.
     const transport = await openSocketCan(iface);
-    running.push(startSimulatedLeg({ transport, clock: systemClock, leg, initialAngles, maxJointSpeedDegPerS }));
+    running.push(startSimulatedLeg({ transport, clock: systemClock, leg, chipId, initialAngles, maxJointSpeedDegPerS }));
   }
 } catch (error) {
   console.error(`can't run the simulated leg: ${(error as Error).message}`);
@@ -73,6 +84,22 @@ try {
 
 console.error(`simulated leg${legs.length > 1 ? "s" : ""} ${legs.join(", ")} on ${iface}`);
 console.log("ready");
+
+const isJoint = (text: string | undefined): text is Joint => JOINTS.includes(text as Joint);
+createInterface({ input: process.stdin }).on("line", (line) => {
+  const [verb, legText, ...rest] = line.trim().split(/\s+/);
+  const sim = running.find((s) => s.leg === Number(legText));
+  const joint = rest.at(-1);
+  if (!verb) return;
+  if (!sim || !isJoint(joint)) {
+    console.error(`unknown leg or joint in "${line}"`);
+    return;
+  }
+  if (verb === "release" && rest.length === 1) sim.setLimitSwitch(joint, false);
+  else if (verb === "fault" && rest[0] === "limitSwitch") sim.setLimitSwitch(joint, true);
+  else if (verb === "fault" && (rest[0] === "overTemperature" || rest[0] === "stall")) sim.injectServoError(joint, rest[0]);
+  else console.error(`unknown command "${line}"`);
+});
 
 function stop(): void {
   for (const leg of running) leg.stop();

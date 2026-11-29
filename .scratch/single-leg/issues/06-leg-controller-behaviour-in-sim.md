@@ -1,6 +1,6 @@
 # 06 — Leg controller behaviour in the simulated leg
 
-Status: ready-for-agent
+Status: done
 Type: AFK
 
 ## Parent
@@ -23,8 +23,8 @@ Give the simulated leg the full leg controller behaviour, and extend the protoco
 
 ## Acceptance criteria
 
-- [ ] The protocol spec defines frames for calibration upload, resume, emergency stop, fault reporting, chip ID and setting the leg position.
-- [ ] The conformance suite covers each of these, and passes against the simulated leg:
+- [x] The protocol spec defines frames for calibration upload, resume, emergency stop, fault reporting, chip ID and setting the leg position.
+- [x] The conformance suite covers each of these, and passes against the simulated leg:
   - no motion before calibration
   - no motion on becoming Ready: the reported angles don't change until setpoints arrive
   - out-of-range setpoints refused or clamped and reported (chosen behaviour documented)
@@ -32,10 +32,22 @@ Give the simulated leg the full leg controller behaviour, and extend the protoco
   - no motion after silence until resume
   - emergency stop faults the leg
   - each fault type turns torque off and is reported
-- [ ] The brain's first setpoints to a leg are that leg's reported angles, followed by a slow ramp. A test shows a leg starting far from the wanted pose moving at the start-up speed, never jumping.
-- [ ] The brain uploads calibration on connect and reports a chip ID with no calibration file.
-- [ ] The viewer shows the state and faults.
+- [x] The brain's first setpoints to a leg are that leg's reported angles, followed by a slow ramp. A test shows a leg starting far from the wanted pose moving at the start-up speed, never jumping.
+- [x] The brain uploads calibration on connect and reports a chip ID with no calibration file.
+- [x] The viewer shows the state and faults.
 
 ## Blocked by
 
 - [02](02-protocol-tracer.md)
+
+## Comments
+
+2026-11-29: Done, on `main`. The vcan0 tests (conformance on vcan0, brain and sim processes) were updated but **not run**: vcan0 wasn't up. Run `pnpm test` with vcan0 up before slice 09. Notes for later slices:
+
+- Protocol 0.3 ([docs/protocol.md](../../../docs/protocol.md)): emergency stop `0x000` (any length), fault report `0x009+` (fault, joint), commands `0x020+` (resume, identify, set leg position by chip ID, joint calibration, joint range), command replies `0x029+` (result, or identity with chip ID and protocol version). The status frame adds a setpoint clamped flag (bit 5).
+- **Out-of-range setpoints are clamped to the range and flagged in the status**, not refused. The reason is in the protocol doc.
+- Hold is 100 ms (`HOLD_AFTER_MS`) after the last accepted setpoint *or entering Ready*. The leg forgets its last sequence number on becoming Ready, which replaces the 0.2 "resync after 100 ms" rule. Fault is left only by power cycle: there's no clear-fault command yet.
+- Uncalibrated, a leg reports its servos' angles through the identity mapping, which aren't joint angles. The brain only uses angles from a Ready status.
+- The brain's leg sessions (`packages/brain/src/leg-session.ts`) identify each leg, upload `config/calibration/<chip ID>.json`, refuse a file made for another leg position (`legMismatch`), and ramp from the reported angles at `DEFAULT_STARTUP_SPEED_DEG_PER_S` (20°/s, `pnpm brain --startup-speed`). They **resume a held leg automatically** when there is a wanted pose for it, starting the slow ramp again from where it holds. Slice 13 writes the calibration files; the format is `{ chipId, leg, joints: { coxa: { servoId, direction, offset, scale, min, max }, ... } }`.
+- Faults the conformance suite can't cause with frames are injected through `LegConnection.injectFault` (in software for the sim; by a person for the real leg). The sim CLI takes `fault <leg> limitSwitch|overTemperature|stall <joint>` on stdin.
+- Not covered by the suite: the unprompted identity at power-on (the suite connects after the leg starts; a sim unit test covers it), and the leg position surviving a power cycle (owed for the real leg, slice 10). ServoNotAnswering is defined but not simulated.

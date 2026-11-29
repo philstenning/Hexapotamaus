@@ -1,10 +1,15 @@
 import { spawn, type ChildProcess } from "node:child_process";
+import { mkdtemp, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { forwardKinematics } from "@hexapotamaus/kinematics";
 import { decodeFrame } from "@hexapotamaus/protocol";
+import { simulatedChipId } from "@hexapotamaus/sim";
 import { openSocketCan, socketCanProblem, lockCanInterface } from "@hexapotamaus/socketcan";
+import { SIMULATED_LEG_CALIBRATION } from "./simulated-leg-calibrations.ts";
 
 // Slice 02's end-to-end path, with the brain and the simulated leg as separate
 // processes on vcan0, as they will be with the real leg on can0.
@@ -27,9 +32,13 @@ const JOINTS = ["coxa", "femur", "tibia"] as const;
 /** The largest difference between any reported joint angle and the setpoint. */
 const maxJointError = (s: StatusLine, setpoint: StatusLine["angles"]) => Math.max(...JOINTS.map((j) => Math.abs(s.angles[j] - setpoint[j])));
 
+/** A calibration directory holding simulated leg 3's calibration. */
+const calibrations = await mkdtemp(join(tmpdir(), "calibration-"));
+await writeFile(join(calibrations, `${simulatedChipId(3)}.json`), JSON.stringify({ chipId: simulatedChipId(3), leg: 3, joints: SIMULATED_LEG_CALIBRATION }));
+
 /** Runs the brain CLI to completion and returns the status lines it printed. */
 async function runBrain(args: string[], expectedExitCode = 0): Promise<StatusLine[]> {
-  const brain = spawn(process.execPath, [BRAIN_CLI, "--interface", INTERFACE, "--json", "--feed-port=0", ...args], {
+  const brain = spawn(process.execPath, [BRAIN_CLI, "--interface", INTERFACE, "--json", "--feed-port=0", "--calibrations", calibrations, ...args], {
     stdio: ["ignore", "pipe", expectedExitCode === 0 ? "inherit" : "ignore"],
   });
   const lines: StatusLine[] = [];
@@ -59,26 +68,51 @@ describe.skipIf(problem)(`brain and simulated leg as separate processes on ${INT
     release?.();
   });
 
-  it("makes the reported joint angles converge on the setpoints, and follows a restarted brain", async () => {
+  it("calibrates the leg, makes the reported joint angles converge on the setpoints, and resumes for a restarted brain", async () => {
     const poseA = { coxa: 20, femur: -30, tibia: 45 };
-    const first = await runBrain(["--leg", "3", "--pose=20,-30,45", "--duration", "1"]);
-    expect(first.every((s) => s.leg === 3 && s.state === "Ready")).toBe(true);
-    const early = first.filter((s) => s.t <= 100).at(-1);
-    expect(early && maxJointError(early, poseA)).toBeGreaterThan(5); // still on its way: smoothed, not a jump
+    // 45° of tibia at the 20°/s start-up speed takes 2.25 s.
+    const first = await runBrain(["--leg", "3", "--pose=20,-30,45", "--duration", "3.5"]);
+    expect(first.every((s) => s.leg === 3)).toBe(true);
+    expect(first[0]?.state).toBe("Uncalibrated");
+    expect(first.at(-1)?.state).toBe("Ready");
+    const early = first.filter((s) => s.t <= 500).at(-1);
+    expect(early && maxJointError(early, poseA)).toBeGreaterThan(30); // still on its way at the start-up speed
     expect(maxJointError(first.at(-1)!, poseA)).toBeLessThanOrEqual(0.01);
 
-    // A new brain process starts its sequence numbers from 0 again. The leg accepts them because it has
-    // heard no setpoints for over 100 ms while the new process started.
+    // The leg holds once the first brain stops. A new brain process resumes it, starting its sequence
+    // numbers from 0 again.
     const poseB = { coxa: -15, femur: 10, tibia: 60 };
-    const second = await runBrain(["--leg", "3", "--pose=-15,10,60", "--duration", "1"]);
+    const second = await runBrain(["--leg", "3", "--pose=-15,10,60", "--duration", "3.5"]);
+    expect(second[0]?.state).toBe("Hold");
     expect(maxJointError(second.at(-1)!, poseB)).toBeLessThanOrEqual(0.01);
-  }, 10_000);
+  }, 15_000);
 
   it("moves the foot to a --foot target through inverse kinematics", async () => {
     const target = { x: 131.3, y: 17.7, z: -104.9 };
-    const lines = await runBrain(["--leg", "3", "--foot=131.3,17.7,-104.9", "--duration", "1"]);
+    const lines = await runBrain(["--leg", "3", "--foot=131.3,17.7,-104.9", "--duration", "6"]);
     const foot = forwardKinematics(geometry, lines.at(-1)!.angles).foot;
     expect(Math.hypot(foot.x - target.x, foot.y - target.y, foot.z - target.z)).toBeLessThan(0.1);
+  }, 10_000);
+
+  it("reports a leg controller with no calibration file, and doesn't drive it", async () => {
+    const empty = await mkdtemp(join(tmpdir(), "calibration-"));
+    const brain = spawn(process.execPath, [BRAIN_CLI, "--interface", INTERFACE, "--json", "--feed-port=0", "--calibrations", empty, "--leg", "3", "--duration", "1"], {
+      stdio: ["ignore", "ignore", "pipe"],
+    });
+    let stderr = "";
+    brain.stderr.on("data", (chunk) => (stderr += chunk));
+    const tap = await openSocketCan(INTERFACE);
+    let setpoints = 0;
+    tap.onFrame((frame) => {
+      if (decodeFrame(frame)?.kind === "jointSetpoint") setpoints++;
+    });
+    try {
+      await new Promise((resolve) => brain.on("exit", resolve));
+    } finally {
+      tap.close();
+    }
+    expect(setpoints).toBe(0);
+    expect(stderr).toMatch(new RegExp(`no joint calibration for leg controller ${simulatedChipId(3)}`));
   }, 10_000);
 
   it("refuses an unreachable --foot target and sends the leg nothing", async () => {

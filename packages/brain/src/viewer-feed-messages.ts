@@ -3,7 +3,8 @@
 // this module as @hexapotamaus/brain/viewer-feed-messages.
 
 import type { LegGeometry, Point3, UnreachableReason } from "@hexapotamaus/kinematics";
-import type { JointAngles, LegPosition, LegStateName, SwitchStates } from "@hexapotamaus/protocol";
+import type { LegSessionProblem } from "./leg-session.ts";
+import type { ChipId, FaultName, Joint, JointAngles, LegPosition, LegStateName, SwitchStates } from "@hexapotamaus/protocol";
 
 export const DEFAULT_VIEWER_FEED_PORT = 8787;
 
@@ -22,6 +23,24 @@ export interface LegStatusMessage {
   readonly angles: JointAngles;
   readonly state: LegStateName;
   readonly switches: SwitchStates;
+  /** The leg is following a setpoint it clamped into the joints' allowed ranges. */
+  readonly setpointClamped: boolean;
+}
+
+
+/**
+ * What the brain knows about a leg beyond its status: sent to every viewer whenever it
+ * changes, and to each viewer for every known leg as soon as it connects.
+ */
+export interface LegSessionMessage {
+  readonly type: "legSession";
+  readonly leg: LegPosition;
+  /** The leg controller's chip ID, once it has said. */
+  readonly chipId?: ChipId;
+  /** Why the brain won't drive this leg, if it won't. */
+  readonly problem?: { readonly kind: LegSessionProblem; readonly message: string };
+  /** Why the leg faulted, while it is faulted. */
+  readonly fault?: { readonly fault: FaultName; readonly joint?: Joint };
 }
 
 /** One joint setpoint, as the brain sent it: the leg's commanded joint angles. */
@@ -59,6 +78,7 @@ export interface FootTargetRejectedMessage {
 export type ViewerFeedMessage =
   | HelloMessage
   | LegStatusMessage
+  | LegSessionMessage
   | LegSetpointMessage
   | FootTargetMessage
   | FootTargetRejectedMessage;

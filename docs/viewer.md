@@ -21,6 +21,9 @@ Open http://localhost:5173. From Windows, WSL forwards `localhost`, so the same 
 ## What it shows
 
 - The leg, coloured by state: green Ready, amber Hold, red Fault, violet Uncalibrated. A tripped limit switch turns its joint red; the foot turns cyan when it touches and blue when it is loaded.
+- Why a faulted leg faulted (emergency stop, a limit switch, a servo over-temperature or stall, a joint out of range, a servo not answering) and which joint, from the leg's fault report.
+- A warning while the leg is following a setpoint it clamped into the joint ranges.
+- The leg controller's chip ID, and why the brain won't drive the leg, if it won't: no calibration file for that chip, a calibration made for another leg position, or one it can't read.
 - Grey when the brain is away or the leg has sent no status for 200 ms. The panel says which.
 - With more than one leg reporting, buttons choose which to draw.
 - The commanded foot: a yellow wireframe ball where the brain's newest setpoint puts the foot, through forward kinematics. On the error-free simulated leg, the foot sits inside it. The panel lists the actual and commanded foot positions and how far apart they are.
@@ -46,8 +49,15 @@ Then one `legStatus` for every status frame the brain receives, about 50 a secon
   "leg": 1,
   "angles": { "coxa": 2.56, "femur": 13.44, "tibia": 110.28 },
   "state": "Ready",
-  "switches": { "coxaLimit": false, "femurLimit": false, "tibiaLimit": false, "footTouch": false, "footLoaded": false }
+  "switches": { "coxaLimit": false, "femurLimit": false, "tibiaLimit": false, "footTouch": false, "footLoaded": false },
+  "setpointClamped": false
 }
+```
+
+A `legSession` whenever what the brain knows about a leg changes, and one per known leg as soon as a viewer connects: the leg controller's chip ID once it has said, a `problem` if the brain won't drive the leg (`noCalibration`, `legMismatch` or `badCalibration`, with a `message`), and the `fault` from the leg's fault report. The fault stays in the message after the leg leaves Fault (only by restarting), so the viewer shows it only while the leg reports Fault.
+
+```json
+{ "type": "legSession", "leg": 1, "chipId": "514d00000001", "fault": { "fault": "LimitSwitch", "joint": "femur" } }
 ```
 
 And one `legSetpoint` for every joint setpoint the brain sends: the commanded joint angles, at full precision.

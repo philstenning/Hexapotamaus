@@ -1,11 +1,12 @@
 import type { AddressInfo } from "node:net";
 import { WebSocket, WebSocketServer } from "ws";
 import type { LegGeometry, Point3 } from "@hexapotamaus/kinematics";
-import { isLegPosition, legStateName } from "@hexapotamaus/protocol";
+import { LEG_POSITIONS, faultName, isLegPosition, legStateName } from "@hexapotamaus/protocol";
 import type { ControlLoop } from "./control-loop.ts";
 import { UnreachableTargetError, type FootTargets } from "./foot-targets.ts";
+import type { LegSessionInfo, LegSessions } from "./leg-session.ts";
 import type { StatusMonitor } from "./status-monitor.ts";
-import type { LegStatusMessage, SetFootTargetRequest, ViewerFeedMessage } from "./viewer-feed-messages.ts";
+import type { LegSessionMessage, LegStatusMessage, SetFootTargetRequest, ViewerFeedMessage } from "./viewer-feed-messages.ts";
 
 export * from "./viewer-feed-messages.ts";
 
@@ -14,6 +15,8 @@ export interface ViewerFeedOptions {
   statuses: Pick<StatusMonitor, "onStatus">;
   /** Where the commanded joint angles come from. Without it, viewers see only what the legs report. */
   setpoints?: Pick<ControlLoop, "onSetpoint">;
+  /** Where each leg's chip ID, calibration problem and fault come from. */
+  sessions?: Pick<LegSessions, "onEvent" | "info">;
   /** Takes viewers' foot targets. Without it, the brain refuses them. */
   footTargets?: Pick<FootTargets, "set">;
   /** Sent to each viewer when it connects, to draw the legs with. */
@@ -90,6 +93,10 @@ export async function startViewerFeed(options: ViewerFeedOptions): Promise<Viewe
       else receive(socket, data.toString());
     });
     send(socket, { type: "hello", geometry: options.geometry });
+    for (const leg of LEG_POSITIONS) {
+      const info = options.sessions?.info(leg);
+      if (info) send(socket, sessionMessage(info));
+    }
   });
 
   const unsubscribe = options.statuses.onStatus((status) => {
@@ -99,9 +106,15 @@ export async function startViewerFeed(options: ViewerFeedOptions): Promise<Viewe
       angles: status.angles,
       state: legStateName(status.state),
       switches: status.switches,
+      setpointClamped: status.setpointClamped,
     };
     broadcast(message);
   });
+  const unsubscribeSessions =
+    options.sessions?.onEvent(({ leg }) => {
+      const info = options.sessions!.info(leg);
+      if (info) broadcast(sessionMessage(info));
+    }) ?? (() => {});
   const unsubscribeSetpoints =
     options.setpoints?.onSetpoint(({ leg, angles }) => broadcast({ type: "legSetpoint", leg, angles })) ?? (() => {});
 
@@ -111,9 +124,20 @@ export async function startViewerFeed(options: ViewerFeedOptions): Promise<Viewe
     close() {
       unsubscribe();
       unsubscribeSetpoints();
+      unsubscribeSessions();
       for (const socket of server.clients) socket.terminate();
       return new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
     },
+  };
+}
+
+function sessionMessage({ leg, chipId, problem, fault }: LegSessionInfo): LegSessionMessage {
+  return {
+    type: "legSession",
+    leg,
+    ...(chipId && { chipId }),
+    ...(problem && { problem }),
+    ...(fault && { fault: { fault: faultName(fault.fault), ...(fault.joint && { joint: fault.joint }) } }),
   };
 }
 

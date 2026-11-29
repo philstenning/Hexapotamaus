@@ -66,6 +66,17 @@ _Avoid_: pause, freeze
 A condition that makes a leg controller turn its servos' torque off: a tripped limit switch, a servo over-temperature or stall error, a joint outside its allowed range, or an emergency stop.
 _Avoid_: error (on its own)
 
+**Chip ID**:
+A leg controller's 48-bit factory MAC address, written as 12 hex digits. The leg reports it when it connects, and the brain uses it to find that leg's joint calibration.
+_Avoid_: serial number, MAC (on its own)
+
+**Leg session**:
+The brain's side of one leg: it learns the leg's chip ID, uploads its joint calibration, resumes it from a hold, and starts its motion from the angles the leg reports, at the start-up speed.
+
+**Start-up speed**:
+The slow joint speed at which the brain ramps a leg from where it reports to the pose the brain wants, after power-on or a hold (ADR 0007).
+_Avoid_: homing speed
+
 **Emergency stop**:
 The highest-priority CAN message, which faults every leg at once. A physical emergency-stop button separately cuts servo power.
 _Avoid_: kill, halt
@@ -85,7 +96,7 @@ A value in a specific servo's own command units, such as 0–1000 on an LX-16A o
 _Avoid_: angle
 
 **Joint calibration**:
-The per-joint mapping between joint angle and servo position: offset, direction, scale and allowed range.
+The per-joint mapping between joint angle and servo position: offset, direction, scale, allowed range and the servo's bus ID. The brain keeps each leg's in a file named by its chip ID, and uploads it when the leg connects.
 _Avoid_: offsets (on their own), trim
 
 ### Sensing and calibration

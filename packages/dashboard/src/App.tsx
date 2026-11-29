@@ -34,6 +34,7 @@ export function App({ client }: { client: FeedClient }) {
         selected={selected}
         onSelect={setChosen}
         report={report}
+        session={selected === undefined ? undefined : feed.sessions[selected]}
         live={live}
         ageMs={report ? now - report.receivedAt : undefined}
         commanded={selected === undefined ? undefined : feed.commanded[selected]}
