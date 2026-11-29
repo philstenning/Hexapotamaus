@@ -11,7 +11,7 @@ The 2021 layout, from the body outwards: `[body]-[ __o]--[o__]--[o__]>` (`o` is 
 
 - **coxa** = arm on the coxa servo + joiner (90° turn) + arm on the femur servo. No servo case in it, so it is light and short;
 - **femur** = femur servo case + bracket on its far end + link + arm on the tibia servo;
-- **tibia** = tibia servo case + bracket on its far end + the tibia beam to the foot.
+- **tibia** = tibia servo case + bracket on its far end + the tibia beam to the foot (now a short foot mount to the foot housing; see Consequences).
 
 Photos of a 2021 leg laid flat: `images/PXL_20261121_160544336.jpg`, `PXL_20261121_160552934.jpg`, `PXL_20261121_160601335.jpg`. They also show:
 
@@ -45,6 +45,12 @@ Once the design has settled, with the limit switches in place to prevent breakag
     - the bracket screws thread into Ø2.8 pilots in its two lugs;
     - one M3 screw through its back wall into a T-slot nut is tightened from inside the body, which lets the leg slide along the beam before tightening;
     - `hip_channel_clearance` sets the gap above and below the beam, so the fit can be tightened by reprinting the clamp alone.
+    - At 0.2 the printed clamp rocked on the beam, so `hip_channel_clearance` is now 0: line-to-line, a tight push fit (2026-11-29).
+  - The **foot mount** (2026-11-29) replaces the tibia beam for the ball-cam foot (`hardware/cad/hexapotamaus-foot.sc`):
+    - its top is a flange on the tibia bracket's end face, with Ø2.8 pilots for the bracket's countersunk screws, as on the hip clamp;
+    - its bottom is a square socket over the foot housing's spring tube, with no clearance (`foot_socket_clear` 0);
+    - one M3 screw goes right across through the socket and the housing. It is a pin, not a clamp, so its hole is a pilot all the way through. It also stops the spring;
+    - `tibia_length` is unchanged, and `foot_tube_to_tip` (tube top to the foot tip when the touch switch lets go) sets where the socket sits.
   - So in every joint exactly one part has the pilot holes. Two pilots in a row would stop the screw pulling the parts together.
 - **The femur's length is set by a long tibia arm** (`tibia_arm_reach`, derived from `femur_length`), whose base bolts straight to the femur bracket, instead of a separate link. Its base piece is the tibia arm base (see above); its two side plates are longer.
 - **Segment lengths come from the arm and bracket together.** Changing `femur_length` changes the arm, the bracket or a spacer between them, not one big part.
