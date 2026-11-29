@@ -56,58 +56,46 @@
 <body>
 <main>
   <h1>Hexapotamaus: where we are</h1>
-  <p class="sub">Single-leg milestone · status as of 28 November 2026</p>
+  <p class="sub">Single-leg milestone · status as of 29 November 2026</p>
 
   <div class="grid">
     <section class="card">
       <h2>Where we are</h2>
       <p>Building <strong>one leg</strong> that is fully tested and calibrated automatically, before building the rest of the robot.</p>
       <ul>
-        <li><strong>Software:</strong> the first four tracer slices are done. The brain drives a simulated leg over virtual CAN (<code>vcan0</code>), and a three.js viewer shows it live.</li>
-        <li><strong>CAD:</strong> leg parts designed and printed (brackets, arms, joiner, hip mount, tibia). The foot has been redesigned and passed its first print test.</li>
-        <li><strong>Hardware:</strong> the CAN adapter and transceivers have arrived. No bench bring-up yet.</li>
+        <li><strong>Software:</strong> the simulator half is well along (issues 01–07 done). The simulated leg now behaves like the real leg controller should (states, holds, faults, calibration upload), and every brain run is logged and can be replayed in the viewer.</li>
+        <li><strong>CAD:</strong> the whole leg is modelled, from the hip clamp to the foot. The foot is linked into the main design on its new foot mount, with its switches facing the body.</li>
+        <li><strong>Hardware:</strong> the prototype leg is assembled and hung on a MakerBeam test frame. Nothing has driven a real servo yet: that's issue 08.</li>
       </ul>
     </section>
 
     <section class="card">
-      <h2>What we've done recently</h2>
+      <h2>What we've done this weekend</h2>
       <ul>
-        <li><strong>New sprung plunger foot:</strong> a ball rolls past two tactile switches, so loads never reach the switches.
+        <li><strong>Foot:</strong>
           <ul>
-            <li><strong>Touch switch:</strong> pressed while the foot hangs, lets go after about 1 mm of travel. Tested: works.</li>
-            <li><strong>Closed switch:</strong> clicks near the hard stop to show "fully loaded". In the model, not fitted yet.</li>
-            <li>Both switches share one wire, so three wires in all.</li>
+            <li>The M16 screw cap is gone (the thread printed badly). A U spring cap with one M3 cross screw replaces it, and the screw hole now goes right through the housing.</li>
+            <li>Plunger and housing print <strong>lying flat</strong>: no friction, no supports. PLA for everything except the plunger (PETG holds its screw better).</li>
+            <li>Prototype foot pad (Ø14, PLA) with a laser-cut 3 mm foam grip (DXF).</li>
           </ul>
         </li>
-        <li><strong>Screw cap</strong> on the spring tube: M16 × 2, with the male thread pushed in 0.2 mm. It fitted perfectly first time, and the recipe is saved for reuse.</li>
-        <li>Virtual CAN, with <code>candump</code> confirming the setpoint and status frames (issue 03).</li>
-        <li>Three.js viewer fed live by the brain (issue 04).</li>
-        <li>3MF exports of every leg part. Bracket screws reversed, with countersunk M3s.</li>
+        <li><strong>Foot mount:</strong> replaces the tibia beam. It's a flange on the tibia bracket and a square socket over the spring tube, with one M3 pin across.</li>
+        <li><strong>Hip clamp:</strong> channel now exactly 10 × 10 (it rocked at 0.2 clearance).</li>
+        <li><strong>Leg test frame</strong> (your design) with the leg hung from it, and the keyboard test idea written up as issue 19.</li>
+        <li><strong>Software:</strong> leg controller behaviour in the sim, protocol 0.3 (issue 06); frame log and replay (issue 07).</li>
       </ul>
     </section>
 
     <section class="card">
       <h2>What's next</h2>
       <ul>
-        <li><strong>Foot friction test:</strong> reprint the plunger in a new orientation, and in PETG, then compare.</li>
-        <li>Fit the closed switch and check where it clicks.</li>
-        <li><strong>Foot follow-ups:</strong>
-          <ul>
-            <li>Update issue 11 (it still describes the KW12 foot).</li>
-            <li>Update the "foot contact switch" definition in CONTEXT.md.</li>
-            <li>Add the two switch bits to the CAN status frame and the simulated leg.</li>
-          </ul>
-        </li>
-        <li><strong>Leg CAD:</strong>
-          <ul>
-            <li>Decide between pilot and clearance holes in the mating parts.</li>
-            <li>Add the tibia beam's screw holes.</li>
-            <li>Design the limit switch cams and mounts.</li>
-          </ul>
-        </li>
-        <li><strong>Software, ready to start:</strong> inverse kinematics (05), leg controller behaviour in the simulator (06), log and replay (07).</li>
-        <li><strong>Bench, ready to start:</strong> servo bus bring-up on the XIAO ESP32-C6 (08).</li>
+        <li><strong>The big one: drive a real servo</strong> (issue 08). Everything on the real-leg path waits for it: 09 needs only 08 now.</li>
+        <li>Run the vcan0 tests: 06 and 07 changed them, but they weren't run because <code>vcan0</code> wasn't up.</li>
+        <li><strong>Leg on the frame:</strong> print and fit the foot mount; note screw lengths, collisions and the cable route; fit the loaded switch.</li>
+        <li><strong>Software, ready to start:</strong> probing in the sim (12), the keyboard test target (19).</li>
+        <li><strong>CAD still to do:</strong> limit switch cams and mounts (11); how the test frame relates to the calibration rig (14).</li>
       </ul>
+      <p class="note">Weekend plan: <code>next-steps.html</code>.</p>
     </section>
   </div>
 
@@ -119,28 +107,29 @@
       </thead>
       <tbody>
         <tr><td class="num">01</td><td>Housekeeping and workspace scaffold</td><td>Software</td><td><span class="pill done">Done</span></td><td>—</td><td>Clear out the old code; set up the TypeScript workspace.</td></tr>
-        <tr><td class="num">02</td><td>Protocol tracer</td><td>Software</td><td><span class="pill done">Done</span></td><td>01</td><td>Brain streams joint setpoints; the simulated leg follows and reports status.</td></tr>
-        <tr><td class="num">03</td><td>Virtual CAN</td><td>Software</td><td><span class="pill done">Done</span></td><td>02</td><td>Brain and simulated leg as separate processes on <code>vcan0</code>.</td></tr>
-        <tr><td class="num">04</td><td>Viewer tracer</td><td>Software</td><td><span class="pill done">Done</span></td><td>02</td><td>Vite + React + three.js viewer, fed live by the brain.</td></tr>
-        <tr><td class="num">05</td><td>Inverse kinematics</td><td>Software</td><td><span class="pill done">Done</span></td><td>04</td><td>Foot targets to joint angles; unreachable targets refused; commanded vs actual in the viewer.</td></tr>
-        <tr><td class="num">06</td><td>Leg controller behaviour in sim</td><td>Software</td><td><span class="pill ready">Ready</span></td><td>02</td><td>Full controller behaviour in the simulated leg, plus the conformance suite.</td></tr>
-        <tr><td class="num">07</td><td>Log and replay</td><td>Software</td><td><span class="pill ready">Ready</span></td><td>04</td><td>Log every frame; replay in the viewer with scrubbing.</td></tr>
-        <tr><td class="num">08</td><td>Servo bus bring-up</td><td>Bench</td><td><span class="pill ready">Ready</span></td><td>01</td><td>PlatformIO firmware on the XIAO ESP32-C6; talk to the LX-16As.</td></tr>
-        <tr><td class="num">09</td><td>Real CAN</td><td>Bench</td><td><span class="pill blocked">Blocked</span></td><td>03, 06, 08</td><td>Brain drives the real servos over <code>can0</code>.</td></tr>
+        <tr><td class="num">02</td><td>Protocol tracer</td><td>Software</td><td><span class="pill done">Done</span></td><td>—</td><td>Brain streams joint setpoints; the simulated leg follows and reports status.</td></tr>
+        <tr><td class="num">03</td><td>Virtual CAN</td><td>Software</td><td><span class="pill done">Done</span></td><td>—</td><td>Brain and simulated leg as separate processes on <code>vcan0</code>.</td></tr>
+        <tr><td class="num">04</td><td>Viewer tracer</td><td>Software</td><td><span class="pill done">Done</span></td><td>—</td><td>Vite + React + three.js viewer, fed live by the brain.</td></tr>
+        <tr><td class="num">05</td><td>Inverse kinematics</td><td>Software</td><td><span class="pill done">Done</span></td><td>—</td><td>Foot targets to joint angles; unreachable targets refused; commanded vs actual in the viewer.</td></tr>
+        <tr><td class="num">06</td><td>Leg controller behaviour in sim</td><td>Software</td><td><span class="pill done">Done</span></td><td>—</td><td>States, hold, faults, calibration upload, chip ID; protocol 0.3; conformance suite. vcan0 tests still to run.</td></tr>
+        <tr><td class="num">07</td><td>Log and replay</td><td>Software</td><td><span class="pill done">Done</span></td><td>—</td><td>Every brain run logged (JSON Lines); replay in the viewer with scrubbing.</td></tr>
+        <tr><td class="num">08</td><td>Servo bus bring-up</td><td>Bench</td><td><span class="pill ready">Ready</span></td><td>—</td><td>PlatformIO firmware on the XIAO ESP32-C6; talk to the LX-16As.</td></tr>
+        <tr><td class="num">09</td><td>Real CAN</td><td>Bench</td><td><span class="pill blocked">Blocked</span></td><td>08</td><td>Brain drives the real servos over <code>can0</code>.</td></tr>
         <tr><td class="num">10</td><td>Firmware safety parity</td><td>Bench</td><td><span class="pill blocked">Blocked</span></td><td>09</td><td>Real leg controller matches the simulated leg's safety behaviour.</td></tr>
-        <tr><td class="num">11</td><td>Leg CAD</td><td>CAD</td><td><span class="pill prog">In progress</span></td><td>—</td><td>Every leg part in SolidCraft. Foot redesign tested; switch cams still to do.</td></tr>
-        <tr><td class="num">12</td><td>Rig layout and probing in sim</td><td>Software</td><td><span class="pill blocked">Blocked</span></td><td>05, 06</td><td>Rig layout file, simulated switches, probe moves and routine.</td></tr>
+        <tr><td class="num">11</td><td>Leg CAD</td><td>CAD</td><td><span class="pill prog">In progress</span></td><td>—</td><td>Every leg part in SolidCraft. Leg and foot done and printed; limit switch cams still to do.</td></tr>
+        <tr><td class="num">12</td><td>Rig layout and probing in sim</td><td>Software</td><td><span class="pill ready">Ready</span></td><td>—</td><td>Rig layout file, simulated switches, probe moves and routine.</td></tr>
         <tr><td class="num">13</td><td>Calibration fit in sim</td><td>Software</td><td><span class="pill blocked">Blocked</span></td><td>12</td><td>Inject errors into the simulated leg and prove the fit recovers them.</td></tr>
-        <tr><td class="num">14</td><td>Calibration rig CAD</td><td>CAD</td><td><span class="pill blocked">Blocked</span></td><td>11</td><td>Design and print the rig with its probe points.</td></tr>
+        <tr><td class="num">14</td><td>Calibration rig CAD</td><td>CAD</td><td><span class="pill prog">Started</span></td><td>11</td><td>Design and print the rig with its probe points. The leg test frame is a start.</td></tr>
         <tr><td class="num">15</td><td>Assemble leg on rig</td><td>Bench</td><td><span class="pill blocked">Blocked</span></td><td>10, 11, 13, 14</td><td>Build the real leg on the rig and run the probe routine.</td></tr>
         <tr><td class="num">16</td><td>Calibrate the real leg</td><td>Bench</td><td><span class="pill blocked">Blocked</span></td><td>15</td><td>Probe, fit, upload; check accuracy at the checking points.</td></tr>
         <tr><td class="num">17</td><td>Power-on limit switch check</td><td>Software</td><td><span class="pill blocked">Blocked</span></td><td>10, 13</td><td>Each joint creeps to its limit switch at power-on and checks the trip angle.</td></tr>
         <tr><td class="num">18</td><td>Endurance and acceptance</td><td>Bench</td><td><span class="pill blocked">Blocked</span></td><td>16, 17</td><td>One-hour run, voltage sag test, pass/fail report.</td></tr>
+        <tr><td class="num">19</td><td>Keyboard test target</td><td>Software, then bench</td><td><span class="pill ready">Ready</span></td><td>— (bench run: 09, 15)</td><td>A keyboard as a grid of switches: aim, repeat, edge sweep, touch timing. Software first, in the sim.</td></tr>
         <tr><td class="num">BOM 01</td><td>Bill of materials for builders</td><td>Docs</td><td><span class="pill triage">Needs triage</span></td><td>—</td><td>Every bought part with a buy link, plus the printed parts.</td></tr>
       </tbody>
     </table>
   </div>
-  <p class="note">"Done" means every acceptance box in the issue is ticked. Issues 01–04 still say <code>Status: ready-for-agent</code> in their files.</p>
+  <p class="note">"Blocked by" lists only the blockers that aren't done yet. Issues 01–04 still say <code>Status: ready-for-agent</code> in their files.</p>
 </main>
 </body>
 </html>

@@ -37,56 +37,77 @@
 </head>
 <body>
 <main>
-  <h1>Next steps</h1>
-  <p class="sub">Hexapotamaus single-leg milestone · 28 November 2026 · tick items as you go (the ticks are saved in this browser only)</p>
+  <h1>Next steps: weekend of 5–6 December</h1>
+  <p class="sub">Hexapotamaus single-leg milestone · written 29 November 2026 · tick items as you go (the ticks are saved in this browser only)</p>
 
   <section>
-    <h2>1. Build the prototype leg</h2>
+    <h2>0. Before the weekend</h2>
+    <span class="who">Claude, any evening</span>
+    <p>Software that needs no hardware, so the weekend can go on the bench. Start each one in a fresh session with "do issue NN".</p>
+    <ul>
+      <li><input type="checkbox" id="w0a"><span>Issue 08, firmware half: the PlatformIO project for the XIAO ESP32-C6, our LX-16A driver and host tests, read before move from the first line. Then the weekend is wiring and scoping only</span></li>
+      <li><input type="checkbox" id="w0b"><span>Issue 12: rig layout file, simulated switches, probe moves and the probe routine in the sim</span></li>
+      <li><input type="checkbox" id="w0c"><span>Issue 19, software half: keyboard layout file, Keypad page, key events in the log, simulated keyboard and the test routines</span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>1. Drive a real servo for the first time (issue 08)</h2>
+    <span class="who">You wire and scope · Claude on hand for the firmware</span>
+    <p>This is the gate for everything on the real-leg path: issue 09 (real CAN) now waits only on this.</p>
+    <ul>
+      <li><input type="checkbox" id="w1a"><span>Bench supply: 7.4 V, about 3 A limit, over-voltage about 8.5 V. Fuse about 5 A and the 1000 µF capacitor at the servo</span></li>
+      <li><input type="checkbox" id="w1b"><span>Attach the XIAO to WSL: <code>usbipd bind</code> and <code>usbipd attach --wsl</code> from admin PowerShell</span></li>
+      <li><input type="checkbox" id="w1c"><span>Wire the XIAO to <strong>one</strong> LX-16A through the 3.3 V ↔ 5 V level shifter. Start with the servo off the leg, or the leg free to move</span></li>
+      <li><input type="checkbox" id="w1d"><span>Test whether the LX-16A accepts a 3.3 V open-drain signal, and record the result</span></li>
+      <li><input type="checkbox" id="w1e"><span>Read position, temperature, voltage and error flags from the console, then move it a few degrees and read it back</span></li>
+      <li><input type="checkbox" id="w1f"><span>Scope the bus: levels, timing, reply latency, echo. Save the captures under <code>docs/hardware/</code></span></li>
+      <li><input type="checkbox" id="w1g"><span>Write down the wiring (pins, shifter, supply, fuse, capacitor)</span></li>
+    </ul>
+    <div class="note"><strong>Read before move (ADR 0007):</strong> after power-on nothing moves until every servo has been read, and every move starts from the position just read. The banana leads are the emergency stop.</div>
+  </section>
+
+  <section>
+    <h2>2. Run the vcan0 tests</h2>
+    <span class="who">You, 5 minutes · Claude fixes anything red</span>
+    <p>Issues 06 and 07 changed these tests, but they weren't run because <code>vcan0</code> wasn't up.</p>
+    <ul>
+      <li><input type="checkbox" id="w2a"><span><code>sudo modprobe vcan</code>, then <code>sudo ip link add dev vcan0 type vcan &amp;&amp; sudo ip link set up vcan0</code></span></li>
+      <li><input type="checkbox" id="w2b"><span><code>pnpm test</code>: all green, including conformance on vcan0 and the brain and sim processes</span></li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>3. The leg on the test frame</h2>
     <span class="who">You</span>
-    <p>Print the parts in <code>hardware/3d-parts/print-list.md</code> (about 1.5 hours without the tibia beam) and assemble the leg by hand. Note down what you find; it becomes CAD fixes and a hardware list.</p>
+    <p>Notes from here become CAD fixes, the joint ranges and the hardware list.</p>
     <ul>
-      <li><input type="checkbox" id="b1"><span>Print the brackets again with the new servo screw counterbores, and any plates whose countersunk heads stood proud</span></li>
-      <li><input type="checkbox" id="b2"><span>Note the screw length that fits each joint</span></li>
-      <li><input type="checkbox" id="b3"><span>Note any fits that are too tight or too loose: the brackets on the servos, the spline bores, the pilot holes</span></li>
-      <li><input type="checkbox" id="b4"><span>Turn each joint by hand to both ends and note where parts collide. These angles set the joint ranges and limit switch cams</span></li>
-      <li><input type="checkbox" id="b5"><span>Find a route for the servo cables along the leg</span></li>
-      <li><input type="checkbox" id="b6"><span>Check the screwdriver can reach the arm base screws inside each arm</span></li>
+      <li><input type="checkbox" id="w3a"><span>Print <code>foot/Foot mount.3mf</code> (bracket face down) and fit the foot: two countersunk M3 × 12 into the bracket, one M3 × 20 across through the socket and housing. Switches face the body</span></li>
+      <li><input type="checkbox" id="w3b"><span>Print the hip clamp at 0 clearance and check it no longer rocks on the beam</span></li>
+      <li><input type="checkbox" id="w3c"><span>Fit the foot loaded switch and measure how far the plunger still sticks out when it clicks</span></li>
+      <li><input type="checkbox" id="w3d"><span>Note the screw length that fits each joint, and any fits too tight or too loose</span></li>
+      <li><input type="checkbox" id="w3e"><span>Turn each joint by hand to both ends and note the angle where parts collide. These set the joint ranges and the limit switch cams</span></li>
+      <li><input type="checkbox" id="w3f"><span>Route the servo and foot switch cables up the inside of the leg, and note where clips or channels are needed</span></li>
+      <li><input type="checkbox" id="w3g"><span>Try a fix for the screw threading into the plunger (PETG works; a PLA plunger needs looking at)</span></li>
     </ul>
   </section>
 
   <section>
-    <h2>2. Finish the foot</h2>
-    <span class="who">You, then Claude for the CAD</span>
+    <h2>4. Keyboard test target (issue 19)</h2>
+    <span class="who">You</span>
     <ul>
-      <li><input type="checkbox" id="f1"><span>Print the plunger in a new orientation, then in PETG, and compare the friction (is it sticky all the way, or does it catch at points?)</span></li>
-      <li><input type="checkbox" id="f2"><span>Fit the foot loaded switch and measure where it clicks (how far the plunger still sticks out)</span></li>
-      <li><input type="checkbox" id="f3"><span>Check the spring holds the touch switch pressed in the air at any angle</span></li>
-      <li><input type="checkbox" id="f4"><span>Design how the foot fixes to the tibia beam (the beam still has the old KW12 pocket), then print the tibia beam</span></li>
+      <li><input type="checkbox" id="w4a"><span>Find a spare USB keyboard (the Surface cover is the fallback)</span></li>
+      <li><input type="checkbox" id="w4b"><span>Measure its key pitch and keycap size with calipers</span></li>
+      <li><input type="checkbox" id="w4c"><span>Decide how it's held still in the frame (printed blocks or clamps on the beams)</span></li>
     </ul>
   </section>
 
   <section>
-    <h2>3. First bench test with real servos (issue 08)</h2>
-    <span class="who">Claude writes the firmware · you wire it and use the scope</span>
-    <p>This is the first time anything drives the real servos. Everything else so far runs in the simulator.</p>
+    <h2>5. CAD, if there's time</h2>
+    <span class="who">You and Claude in SolidCraft</span>
     <ul>
-      <li><input type="checkbox" id="s1"><span>Create the PlatformIO firmware project for the XIAO ESP32-C6, with host tests</span></li>
-      <li><input type="checkbox" id="s2"><span>Write our own LX-16A driver: read and write position, temperature, voltage, error flags, angle limits, torque on and off</span></li>
-      <li><input type="checkbox" id="s3"><span>Wire the XIAO to one LX-16A through the 3.3 V ↔ 5 V level shifter. Bench supply at 7.4 V with about a 3 A limit</span></li>
-      <li><input type="checkbox" id="s4"><span>Test whether the LX-16A accepts a 3.3 V open-drain signal, and record the result</span></li>
-      <li><input type="checkbox" id="s5"><span>Scope the bus: levels, timing, reply latency, echo. Save the captures under <code>docs/hardware/</code></span></li>
-    </ul>
-    <div class="note"><strong>Read before move (ADR 0007), from the very first power-up:</strong> the firmware sends no move or torque-on command until it has read every servo. Every move starts from the position just read.</div>
-  </section>
-
-  <section>
-    <h2>4. Next software step: the leg controller in the simulator (issue 06)</h2>
-    <span class="who">Claude</span>
-    <ul>
-      <li><input type="checkbox" id="c1"><span>States: Uncalibrated, Ready, Hold and Fault; calibration upload; joint range enforcement; emergency stop</span></li>
-      <li><input type="checkbox" id="c2"><span>Safe start: becoming Ready causes no motion</span></li>
-      <li><input type="checkbox" id="c3"><span>The brain starts from the angles the leg reports and ramps slowly, never jumping to a fixed pose (the CLI still does this today)</span></li>
-      <li><input type="checkbox" id="c4"><span>Cover all of this in the conformance suite</span></li>
+      <li><input type="checkbox" id="w5a"><span>Limit switch cams and switch mounts on each joint (issue 11), using the collision angles from step 3</span></li>
+      <li><input type="checkbox" id="w5b"><span>Decide whether the leg test frame becomes the calibration rig (issue 14 plans a pegboard baseplate with height pads and side posts), and commit <code>leg-test-rig.sc</code> with what was decided</span></li>
     </ul>
   </section>
 </main>
