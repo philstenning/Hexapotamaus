@@ -137,6 +137,10 @@ _Avoid_: mock leg, fake leg, digital twin
 The brain's and the simulated leg's only way onto a CAN bus: send a frame, receive other nodes' frames. It runs on the in-process bus, on the virtual CAN bus (`vcan0`) or on the real bus (`can0`).
 _Avoid_: driver, CAN library
 
+**Frame log**:
+The file the brain writes on every run: every CAN frame it sent and received, timestamped, plus its leg session events and the foot targets it accepted. The viewer replays it. See `docs/frame-log.md`.
+_Avoid_: trace, candump
+
 **Conformance suite**:
 The tests that drive a leg purely through CAN frames to check it follows the protocol spec. The same suite runs against the simulated leg and the real leg.
 

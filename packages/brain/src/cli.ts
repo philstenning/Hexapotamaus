@@ -5,7 +5,7 @@
 //                                  [--pose=coxa,femur,tibia | --foot=x,y,z] [--duration seconds] [--json]
 //                                  [--geometry config/leg-geometry.json] [--joint-ranges config/joint-ranges.json]
 //                                  [--calibrations config/calibration] [--startup-speed 20]
-//                                  [--feed-port 8787] [--feed-host 127.0.0.1]
+//                                  [--feed-port 8787] [--feed-host 127.0.0.1] [--log-dir logs]
 //
 // The brain sends a leg nothing until it has heard from it (ADR 0007). It asks the leg
 // for its chip ID, uploads the joint calibration from <--calibrations>/<chip ID>.json,
@@ -21,6 +21,10 @@
 // --duration, it runs until Ctrl-C. With --json it prints every status frame as a
 // JSON line; otherwise it prints the latest status four times a second. The viewer
 // feed sends the leg geometry from --geometry; --feed-port 0 picks a free port.
+//
+// Every run writes a frame log to <--log-dir>/brain-<start time>.jsonl: every frame the
+// brain sends and receives, its leg session events and the foot targets it accepts
+// (docs/frame-log.md). Open it in the viewer to replay the run.
 
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
@@ -40,18 +44,24 @@ import {
   DEFAULT_STARTUP_SPEED_DEG_PER_S,
   DEFAULT_VIEWER_FEED_PORT,
   UnreachableTargetError,
+  FRAME_LOG_FORMAT,
+  FRAME_LOG_VERSION,
   calibrationDirectory,
   createFootTargets,
+  createFrameRecorder,
+  openFrameLogFile,
   startControlLoop,
   startLegSessions,
   startStatusMonitor,
   startViewerFeed,
+  type FrameLogFile,
   type ViewerFeed,
 } from "./index.ts";
 
 const DEFAULT_GEOMETRY_FILE = fileURLToPath(new URL("../../../config/leg-geometry.json", import.meta.url));
 const DEFAULT_JOINT_RANGES_FILE = fileURLToPath(new URL("../../../config/joint-ranges.json", import.meta.url));
 const DEFAULT_CALIBRATIONS_DIR = fileURLToPath(new URL("../../../config/calibration", import.meta.url));
+const DEFAULT_LOG_DIR = fileURLToPath(new URL("../../../logs", import.meta.url));
 
 function usage(message: string): never {
   console.error(`${message}
@@ -59,7 +69,7 @@ usage: node packages/brain/src/cli.ts [--interface vcan0] [--leg 1]
                                       [--pose=coxa,femur,tibia | --foot=x,y,z] [--duration seconds] [--json]
                                       [--geometry config/leg-geometry.json] [--joint-ranges config/joint-ranges.json]
                                       [--calibrations config/calibration] [--startup-speed ${DEFAULT_STARTUP_SPEED_DEG_PER_S}]
-                                      [--feed-port ${DEFAULT_VIEWER_FEED_PORT}] [--feed-host 127.0.0.1]`);
+                                      [--feed-port ${DEFAULT_VIEWER_FEED_PORT}] [--feed-host 127.0.0.1] [--log-dir logs]`);
   process.exit(2);
 }
 
@@ -79,6 +89,7 @@ try {
       "startup-speed": { type: "string", default: String(DEFAULT_STARTUP_SPEED_DEG_PER_S) },
       "feed-port": { type: "string", default: String(DEFAULT_VIEWER_FEED_PORT) },
       "feed-host": { type: "string", default: "127.0.0.1" },
+      "log-dir": { type: "string", default: DEFAULT_LOG_DIR },
     },
   }).values;
 } catch (error) {
@@ -170,13 +181,35 @@ function sweep(t: number): JointAngles {
 
 const formatAngle = (deg: number) => `${deg.toFixed(2)}°`.padStart(8);
 
-let transport: FrameTransport;
+let socketCan: FrameTransport;
 try {
-  transport = await openSocketCan(iface);
+  socketCan = await openSocketCan(iface);
 } catch (error) {
   console.error(`can't run the brain: ${(error as Error).message}`);
   process.exit(1);
 }
+
+let log: FrameLogFile;
+try {
+  log = await openFrameLogFile(parsed["log-dir"], {
+    type: "header",
+    format: FRAME_LOG_FORMAT,
+    version: FRAME_LOG_VERSION,
+    startedAt: new Date().toISOString(),
+    source: iface,
+    geometry,
+  });
+} catch (error) {
+  console.error(`can't start the frame log in ${parsed["log-dir"]}: ${(error as Error).message}`);
+  socketCan.close();
+  process.exit(1);
+}
+console.error(`logging frames to ${log.path}`);
+const recorder = createFrameRecorder({ clock: systemClock, write: log.write });
+// Everything the brain sends and receives goes through the recorder.
+const transport = recorder.wrap(socketCan);
+const initialTarget = footTargets.get(legPosition);
+if (initialTarget) recorder.footTarget(legPosition, initialTarget.target, initialTarget.angles);
 
 const start = systemClock.now();
 /**
@@ -192,7 +225,10 @@ const sessions = startLegSessions({
   calibrations: calibrationDirectory(parsed.calibrations),
   startupSpeedDegPerS,
 });
-sessions.onEvent((event) => console.error(event.message));
+sessions.onEvent((event) => {
+  recorder.sessionEvent(event);
+  console.error(event.message);
+});
 const loop = startControlLoop({
   transport,
   clock: systemClock,
@@ -200,11 +236,20 @@ const loop = startControlLoop({
 });
 let feed: ViewerFeed;
 try {
-  feed = await startViewerFeed({ statuses: monitor, setpoints: loop, sessions, footTargets, geometry, port: feedPort, host: parsed["feed-host"] });
+  feed = await startViewerFeed({
+    statuses: monitor,
+    setpoints: loop,
+    sessions,
+    footTargets: recorder.footTargets(footTargets),
+    geometry,
+    port: feedPort,
+    host: parsed["feed-host"],
+  });
 } catch (error) {
   console.error(`can't start the viewer feed: ${(error as Error).message}`);
   loop.stop();
   transport.close();
+  await log.close();
   process.exit(1);
 }
 console.error(`viewer feed on ${feed.url}`);
@@ -239,6 +284,7 @@ function stop(): void {
   monitor.stop();
   void feed.close();
   transport.close();
+  void log.close();
 }
 process.on("SIGINT", stop);
 process.on("SIGTERM", stop);

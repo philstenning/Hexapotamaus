@@ -1,37 +1,9 @@
-import type {
-  FootTargetRejectedMessage,
-  LegSessionMessage,
-  LegStatusMessage,
-  ViewerFeedMessage,
-  ViewerRequest,
-} from "@hexapotamaus/brain/viewer-feed-messages";
-import type { LegGeometry, Point3 } from "@hexapotamaus/kinematics";
-import type { JointAngles, LegPosition } from "@hexapotamaus/protocol";
+import type { ViewerFeedMessage, ViewerRequest } from "@hexapotamaus/brain/viewer-feed-messages";
+import type { Point3 } from "@hexapotamaus/kinematics";
+import type { LegPosition } from "@hexapotamaus/protocol";
+import { applyFeedMessage, initialFeedSnapshot, type FeedSnapshot } from "./feed-state.ts";
 
-export type FeedConnection = "connecting" | "connected" | "disconnected" | "closed";
-
-/** One leg's newest status, and when it arrived (performance.now(), in ms). */
-export type LegReport = Omit<LegStatusMessage, "type"> & { readonly receivedAt: number };
-
-/** What the brain knows about a leg beyond its status: its chip ID, why it won't drive it, why it faulted. */
-export type LegSession = Omit<LegSessionMessage, "type">;
-
-export interface FeedSnapshot {
-  /** "disconnected" means waiting to try again; "closed" means the client was closed. */
-  readonly connection: FeedConnection;
-  /** The geometry the brain says to draw the legs with. Undefined until the brain says hello. */
-  readonly geometry: LegGeometry | undefined;
-  /** Every leg the current brain has reported. Kept while disconnected; cleared when a brain says hello. */
-  readonly legs: Partial<Record<LegPosition, LegReport>>;
-  /** Each leg's session, from the brain. */
-  readonly sessions: Partial<Record<LegPosition, LegSession>>;
-  /** Each leg's newest joint setpoint from the brain: its commanded joint angles. */
-  readonly commanded: Partial<Record<LegPosition, JointAngles>>;
-  /** Each leg's foot target, from any viewer, once the brain has accepted it. */
-  readonly footTargets: Partial<Record<LegPosition, Point3>>;
-  /** Why the brain refused this viewer's newest foot target. Cleared when the brain accepts a target for that leg, from any viewer. */
-  readonly rejection: FootTargetRejectedMessage | undefined;
-}
+export * from "./feed-state.ts";
 
 export interface FeedClient {
   /** The current snapshot. A new object whenever anything changes, so it works with useSyncExternalStore. */
@@ -61,8 +33,7 @@ export interface FeedClientOptions {
 export function createFeedClient(options: FeedClientOptions): FeedClient {
   const retryMs = options.retryMs ?? 1000;
   const listeners = new Set<() => void>();
-  const fresh = { legs: {}, sessions: {}, commanded: {}, footTargets: {}, rejection: undefined } as const;
-  let snapshot: FeedSnapshot = { connection: "connecting", geometry: undefined, ...fresh };
+  let snapshot = initialFeedSnapshot("connecting");
   let socket: WebSocket | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
   let closed = false;
@@ -73,33 +44,7 @@ export function createFeedClient(options: FeedClientOptions): FeedClient {
   }
 
   function receive(message: ViewerFeedMessage): void {
-    switch (message.type) {
-      case "hello":
-        update({ geometry: message.geometry, ...fresh });
-        break;
-      case "legStatus": {
-        const { type: _, ...status } = message;
-        update({ legs: { ...snapshot.legs, [status.leg]: { ...status, receivedAt: performance.now() } } });
-        break;
-      }
-      case "legSession": {
-        const { type: _, ...session } = message;
-        update({ sessions: { ...snapshot.sessions, [session.leg]: session } });
-        break;
-      }
-      case "legSetpoint":
-        update({ commanded: { ...snapshot.commanded, [message.leg]: message.angles } });
-        break;
-      case "footTarget":
-        update({
-          footTargets: { ...snapshot.footTargets, [message.leg]: message.target },
-          rejection: snapshot.rejection?.leg === message.leg ? undefined : snapshot.rejection,
-        });
-        break;
-      case "footTargetRejected":
-        update({ rejection: message });
-        break;
-    }
+    update(applyFeedMessage(snapshot, message, performance.now()));
   }
 
   function connect(): void {

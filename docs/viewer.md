@@ -16,6 +16,7 @@ Open http://localhost:5173. From Windows, WSL forwards `localhost`, so the same 
 
 - The viewer reconnects by itself when the brain restarts, so you can stop and start `pnpm brain` freely.
 - If the brain's feed is elsewhere, add `?feed=ws://host:port` to the viewer's address. To let other machines watch, start the brain with `--feed-host 0.0.0.0`.
+- Every brain run writes a frame log to `logs/`, which the viewer can replay ([frame-log.md](frame-log.md)).
 - `pnpm brain --feed-port 9000` moves the feed; `--geometry file.json` draws the leg with other segment lengths.
 
 ## What it shows
@@ -28,6 +29,8 @@ Open http://localhost:5173. From Windows, WSL forwards `localhost`, so the same 
 - With more than one leg reporting, buttons choose which to draw.
 - The commanded foot: a yellow wireframe ball where the brain's newest setpoint puts the foot, through forward kinematics. On the error-free simulated leg, the foot sits inside it. The panel lists the actual and commanded foot positions and how far apart they are.
 - A foot target form. **Move foot** asks the brain to move the shown leg's foot to x, y, z in the leg frame ([kinematics.md](kinematics.md)). The brain solves inverse kinematics and streams the joint angles, replacing the sweep or pose it started with. If the target is unreachable, the panel shows why, and the leg stays where it was.
+
+- **Open log…** replays a run of the brain from its frame log, with play, pause, scrub and speed controls: see [frame-log.md](frame-log.md).
 
 `pnpm brain --foot=130,0,-110` starts with a foot target instead of the sweep. An unreachable `--foot` stops the brain before it sends anything. `--joint-ranges file.json` changes the joint ranges inverse kinematics keeps to.
 

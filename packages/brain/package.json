@@ -6,7 +6,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./viewer-feed-messages": "./src/viewer-feed-messages.ts"
+    "./viewer-feed-messages": "./src/viewer-feed-messages.ts",
+    "./frame-log-format": "./src/frame-log-format.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

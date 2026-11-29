@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtemp, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -9,6 +9,7 @@ import { forwardKinematics } from "@hexapotamaus/kinematics";
 import { decodeFrame } from "@hexapotamaus/protocol";
 import { simulatedChipId } from "@hexapotamaus/sim";
 import { openSocketCan, socketCanProblem, lockCanInterface } from "@hexapotamaus/socketcan";
+import { parseFrameLog } from "./frame-log-format.ts";
 import { SIMULATED_LEG_CALIBRATION } from "./simulated-leg-calibrations.ts";
 
 // Slice 02's end-to-end path, with the brain and the simulated leg as separate
@@ -36,9 +37,10 @@ const maxJointError = (s: StatusLine, setpoint: StatusLine["angles"]) => Math.ma
 const calibrations = await mkdtemp(join(tmpdir(), "calibration-"));
 await writeFile(join(calibrations, `${simulatedChipId(3)}.json`), JSON.stringify({ chipId: simulatedChipId(3), leg: 3, joints: SIMULATED_LEG_CALIBRATION }));
 
-/** Runs the brain CLI to completion and returns the status lines it printed. */
-async function runBrain(args: string[], expectedExitCode = 0): Promise<StatusLine[]> {
-  const brain = spawn(process.execPath, [BRAIN_CLI, "--interface", INTERFACE, "--json", "--feed-port=0", "--calibrations", calibrations, ...args], {
+/** Runs the brain CLI to completion and returns the status lines it printed. Its frame log goes to `logDir`, a new temporary directory unless given. */
+async function runBrain(args: string[], expectedExitCode = 0, logDir?: string): Promise<StatusLine[]> {
+  const logs = logDir ?? (await mkdtemp(join(tmpdir(), "logs-")));
+  const brain = spawn(process.execPath, [BRAIN_CLI, "--interface", INTERFACE, "--json", "--feed-port=0", "--calibrations", calibrations, "--log-dir", logs, ...args], {
     stdio: ["ignore", "pipe", expectedExitCode === 0 ? "inherit" : "ignore"],
   });
   const lines: StatusLine[] = [];
@@ -94,9 +96,30 @@ describe.skipIf(problem)(`brain and simulated leg as separate processes on ${INT
     expect(Math.hypot(foot.x - target.x, foot.y - target.y, foot.z - target.z)).toBeLessThan(0.1);
   }, 10_000);
 
+  it("writes a frame log of the run: every frame both ways, its session events and its foot target", async () => {
+    const logDir = await mkdtemp(join(tmpdir(), "logs-"));
+    const lines = await runBrain(["--leg", "3", "--foot=130,0,-110", "--duration", "1"], 0, logDir);
+    const files = await readdir(logDir);
+    expect(files).toEqual([expect.stringMatching(/^brain-.*\.jsonl$/)]);
+    const log = parseFrameLog(await readFile(join(logDir, files[0]!), "utf8"));
+    expect(log.header).toMatchObject({ source: INTERFACE, geometry });
+
+    const frames = log.entries.filter((e) => e.type === "frame");
+    const kinds = (dir: "tx" | "rx") => new Set(frames.filter((f) => f.dir === dir).map((f) => decodeFrame(f)?.kind));
+    expect(kinds("tx")).toEqual(new Set(["command", "jointSetpoint"]));
+    expect(kinds("rx")).toContain("legStatus");
+    expect(kinds("rx")).toContain("commandReply");
+    // Every status the brain printed was logged as received.
+    expect(frames.filter((f) => f.dir === "rx" && decodeFrame(f)?.kind === "legStatus").length).toBeGreaterThanOrEqual(lines.length);
+    expect(frames.every((f, i) => i === 0 || f.t >= frames[i - 1]!.t)).toBe(true);
+
+    expect(log.entries.find((e) => e.type === "footTarget")).toMatchObject({ leg: 3, target: { x: 130, y: 0, z: -110 } });
+    expect(log.entries.filter((e) => e.type === "sessionEvent").map((e) => e.kind)).toContain("identified");
+  }, 10_000);
+
   it("reports a leg controller with no calibration file, and doesn't drive it", async () => {
     const empty = await mkdtemp(join(tmpdir(), "calibration-"));
-    const brain = spawn(process.execPath, [BRAIN_CLI, "--interface", INTERFACE, "--json", "--feed-port=0", "--calibrations", empty, "--leg", "3", "--duration", "1"], {
+    const brain = spawn(process.execPath, [BRAIN_CLI, "--interface", INTERFACE, "--json", "--feed-port=0", "--calibrations", empty, "--log-dir", await mkdtemp(join(tmpdir(), "logs-")), "--leg", "3", "--duration", "1"], {
       stdio: ["ignore", "ignore", "pipe"],
     });
     let stderr = "";

@@ -5,11 +5,12 @@ import type { JointAngles, LegPosition, SwitchStates } from "@hexapotamaus/proto
 import type { FeedConnection, LegReport, LegSession } from "./feed-client.ts";
 import { FAULT_LABELS, STATE_STYLES } from "./leg-state-styles.ts";
 
-const CONNECTION_LABELS: Record<FeedConnection, { text: string; badge: string }> = {
+const CONNECTION_LABELS: Record<FeedConnection | "replay", { text: string; badge: string }> = {
   connecting: { text: "Connecting…", badge: "bg-slate-700 text-slate-300" },
   connected: { text: "Connected", badge: "bg-green-500/20 text-green-300" },
   disconnected: { text: "No brain: retrying", badge: "bg-red-500/20 text-red-300" },
   closed: { text: "Closed", badge: "bg-slate-700 text-slate-300" },
+  replay: { text: "Replaying a log", badge: "bg-sky-500/20 text-sky-300" },
 };
 
 const SWITCH_LABELS: Record<keyof SwitchStates, string> = {
@@ -21,7 +22,8 @@ const SWITCH_LABELS: Record<keyof SwitchStates, string> = {
 };
 
 interface StatusPanelProps {
-  connection: FeedConnection;
+  /** "replay" while showing a log instead of the live feed. */
+  connection: FeedConnection | "replay";
   geometry: LegGeometry | undefined;
   /** The legs that have reported. */
   legs: LegPosition[];
@@ -41,6 +43,8 @@ interface StatusPanelProps {
   rejection: FootTargetRejectedMessage | undefined;
   canSetFootTarget: boolean;
   onSetFootTarget: (target: Point3) => void;
+  /** Shown under the header. */
+  children?: ReactNode;
 }
 
 export function StatusPanel(props: StatusPanelProps) {
@@ -53,6 +57,8 @@ export function StatusPanel(props: StatusPanelProps) {
         <h1 className="text-base font-semibold">Hexapotamaus</h1>
         <span className={`rounded px-2 py-0.5 text-xs ${connectionLabel.badge}`}>{connectionLabel.text}</span>
       </header>
+
+      {props.children}
 
       {legs.length > 1 && (
         <nav className="flex flex-wrap gap-1.5" aria-label="Leg">
@@ -87,7 +93,7 @@ export function StatusPanel(props: StatusPanelProps) {
             {session?.chipId && <p className="mt-2 font-mono text-xs text-slate-500">Chip ID {session.chipId}</p>}
             {!live && (
               <p className="mt-2 text-amber-300">
-                {connection === "connected" ? `No status for ${((ageMs ?? 0) / 1000).toFixed(1)} s` : "Last known: the brain is away"}
+                {connection === "connected" || connection === "replay" ? `No status for ${((ageMs ?? 0) / 1000).toFixed(1)} s` : "Last known: the brain is away"}
               </p>
             )}
           </Section>
