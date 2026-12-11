@@ -9,12 +9,12 @@ Exported from `hardware/cad/hexapotamaus.sc` on 2026-11-27 (hip clamp: 2026-11-2
 | `Hip clamp.3mf` | 1 | U clamp round the MakerBeam: screws to the coxa bracket (Ø2.8 pilots), plus one M3 through its back wall into a T-slot nut |
 | `Bracket.3mf` | 3 | Grips the far end of each servo case: coxa, femur and tibia |
 | `Arm drive plate.3mf` | 2 | Coxa arm and femur arm: the plate on the servo's spline |
-| `Arm passive plate.3mf` | 2 | Coxa arm and femur arm: the plate on the servo's bottom boss |
+| `Arm passive plate.3mf` | 2 | Coxa arm and femur arm: the plate on the servo's bottom boss. **Out of date:** the CAD now has a 2.6 × 3.2 cable clip slot between hub and arm base, and the P moved beside it; re-export before printing |
 | `Arm base.3mf` | 2 | Coxa arm and femur arm: bolts to the joiner (Ø3.2 holes; the screws thread into the joiner) |
 | `Joiner.3mf` | 1 | The 90° turn between the coxa arm and the femur arm; carries two KW12 lever limit switches (re-exported 2026-12-04) |
 | `Limit switch holder.3mf` | ? (not in total) | Holds a KW12 lever limit switch (from `limitswitch-holder.sc`) |
 | `Tibia arm drive plate.3mf` | 1 | Long arm on the tibia servo's spline (sets the femur length) |
-| `Tibia arm passive plate.3mf` | 1 | Long arm on the tibia servo's bottom boss. **Out of date:** the CAD now has a 2.6 × 4.2 slot for the cable clip; re-export before printing |
+| `Tibia arm passive plate.3mf` | 1 | Long arm on the tibia servo's bottom boss. **Out of date:** the CAD now has a 2.6 × 3.2 slot for the cable clip; re-export before printing |
 | `Tibia arm base.3mf` | 1 | Bolts to the femur bracket (Ø2.8 pilots, plus a recess for an optional nut) |
 | `Tibia beam.3mf` | 1 | The tibia, from its bracket down to the foot |
 | **Total** | **15** | |
@@ -49,4 +49,4 @@ Don't print `Foot housing.3mf`, `Foot plunger.3mf` or `Foot tip.3mf` in this fol
 
 ## Cable clip
 
-The removable cable clip (`Cable clip` in `hexapotamaus.sc`) snaps into the slot in the tibia arm passive plate. It isn't exported yet. Print it lying flat on its outline, preferably in PETG.
+The removable cable clip (`Cable clip` in `hexapotamaus.sc`) snaps into a slot in each passive plate: the tibia arm passive plate and both arm passive plates (coxa and femur). **Qty 3 per leg.** It isn't exported yet. Print it lying flat on its outline, preferably in PETG.
