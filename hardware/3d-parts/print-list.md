@@ -11,9 +11,10 @@ Exported from `hardware/cad/hexapotamaus.sc` on 2026-11-27 (hip clamp: 2026-11-2
 | `Arm drive plate.3mf` | 2 | Coxa arm and femur arm: the plate on the servo's spline |
 | `Arm passive plate.3mf` | 2 | Coxa arm and femur arm: the plate on the servo's bottom boss |
 | `Arm base.3mf` | 2 | Coxa arm and femur arm: bolts to the joiner (Ø3.2 holes; the screws thread into the joiner) |
-| `Joiner.3mf` | 1 | The 90° turn between the coxa arm and the femur arm |
+| `Joiner.3mf` | 1 | The 90° turn between the coxa arm and the femur arm; carries two KW12 lever limit switches (re-exported 2026-12-04) |
+| `Limit switch holder.3mf` | ? (not in total) | Holds a KW12 lever limit switch (from `limitswitch-holder.sc`) |
 | `Tibia arm drive plate.3mf` | 1 | Long arm on the tibia servo's spline (sets the femur length) |
-| `Tibia arm passive plate.3mf` | 1 | Long arm on the tibia servo's bottom boss |
+| `Tibia arm passive plate.3mf` | 1 | Long arm on the tibia servo's bottom boss. **Out of date:** the CAD now has a 2.6 × 4.2 slot for the cable clip; re-export before printing |
 | `Tibia arm base.3mf` | 1 | Bolts to the femur bracket (Ø2.8 pilots, plus a recess for an optional nut) |
 | `Tibia beam.3mf` | 1 | The tibia, from its bracket down to the foot |
 | **Total** | **15** | |
@@ -24,23 +25,28 @@ The hip clamp replaces the hip mount, which sat on one T-slot and wobbled. Fit i
 
 The arm base and the tibia arm base look alike but are not interchangeable: the arm base has clearance holes, and the tibia arm base has pilot holes with nut recesses.
 
-## Foot: test prints
+## Foot (v2)
 
-The foot is being redesigned in `hardware/cad/hexapotamaus-foot.sc`: a ball-cam plunger and two tactile switches. How it fixes to the tibia beam isn't designed yet. The parts in `foot/` (exported 2026-11-28) are for bench testing it on its own:
+The foot is `hardware/cad/hexapotamaus-footv2.sc`: a slim 12 × 12 housing, a ball-cam plunger and two tactile switches on one screwed bar. It joins the tibia bracket through the foot mount, which also carries two KW12 lever limit switches.
 
 | File | Qty | Where it goes |
 | --- | --- | --- |
-| `foot/Foot mount.3mf` | 1 | Joins the foot to the tibia bracket (replaces the Tibia beam). Two countersunk M3 × 12 from inside the bracket into its Ø2.8 pilots. The square socket goes over the housing's spring tube, held by one countersunk M3 × 20 across through the socket and housing. Prints bracket face down, socket up. From `hexapotamaus.sc` |
-| `foot/Foot housing.3mf` | 1 | Body of the foot; lies flat with the switch side down; needs no supports |
+| `foot/Foot mount.3mf` | 1 | Joins the foot to the tibia bracket (replaces the Tibia beam), with the limit-switch mounts. Two countersunk M3 × 12 from inside the bracket into its Ø2.8 pilots; one M3 across through the socket and housing. Exported 2026-12-04 |
+| `foot/Foot housing.3mf` | 1 | Slim v2 housing; lies flat; needs no supports. Exported 2026-12-04 |
+| `foot/Switch holder.3mf` | 1 | Bar holding both tactile switches, screwed to the housing. Exported 2026-12-04 |
 | `foot/Foot plunger.3mf` | 1 | Square plunger that carries the 6.3 mm ball in its cross hole; lies flat |
 | `foot/Plunger cap.3mf` | 1 | Disc on top of the plunger, under the spring |
-| `foot/Foot pad.3mf` | 1 | Prototype foot: a Ø14 × 3 disc on the plunger tip, held by one M3 countersunk screw (M3 × 10) into the plunger's centre hole. The foot grip sticks under it, over the screw head. Countersink faces up on the bed |
+| `foot/Foot pad.3mf` | 1 | Ø14 × 3 disc on the plunger tip, held by one M3 countersunk screw (M3 × 10). Countersink faces up on the bed |
 | `foot/Foot grip.dxf` | 1 | Not printed: laser cut from 3 mm self-adhesive foam (Ø14 circle, mm units) and stuck under the foot pad |
-| `foot/Switch clip.3mf` | 2 | Holds a 6 × 6 tactile switch in its pocket |
-| `foot/Spring cap.3mf` | 1 | Test cap over the top of the spring tube, held by one M3 screw across through the cap and housing. The spring must stop below that screw. Probably not needed in the final design, where the screw alone can be the spring stop |
 
-Print the plunger and the housing lying flat on the bed, not upright. The layer lines then run along the direction the plunger slides, so it slides in and out with no noticeable friction. Printed upright, the layer edges catch. The spring cap fits better this way too.
+The M3 cross screw through the housing is the spring stop; v2 has no spring cap.
 
-Material (tested 2026-11-28): PLA works as well as PETG for every foot part, and it gave the best prototype so far. The one exception is the plunger, which is still printed in PETG because it holds the screw thread going into it a little better. Threading into a PLA plunger needs looking at.
+Print the plunger and the housing lying flat on the bed, not upright. The layer lines then run along the direction the plunger slides, so it slides with no noticeable friction.
 
-Don't print `Foot housing.3mf`, `Foot plunger.3mf` or `Foot tip.3mf` in this folder. They are the old KW12 roller-switch foot.
+Material: PLA works for every foot part. The plunger is printed in PETG because it holds the screw thread going into it a little better.
+
+Don't print `Foot housing.3mf`, `Foot plunger.3mf` or `Foot tip.3mf` in this folder (not `foot/`). They are the old KW12 roller-switch foot.
+
+## Cable clip
+
+The removable cable clip (`Cable clip` in `hexapotamaus.sc`) snaps into the slot in the tibia arm passive plate. It isn't exported yet. Print it lying flat on its outline, preferably in PETG.
