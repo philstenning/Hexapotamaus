@@ -40,6 +40,27 @@ The brain and the leg controllers talk over CAN using the [leg CAN protocol](doc
 
 Packages are TypeScript source with no build step: Vitest runs them directly, and Node 24 runs `.ts` files natively. The dashboard is the exception: Vite serves it (`pnpm dashboard`).
 
+## CAD
+
+The leg is designed in SolidCraft. The designs are the `.sc` files in [hardware/cad/](hardware/cad/), and the print-ready parts are in [hardware/3d-parts/](hardware/3d-parts/), with a [print list](hardware/3d-parts/print-list.md). The main assembly is `hexapotamaus.sc`; it links the foot and the limit switches from files beside it.
+
+### Working from WSL
+
+If the repo is in WSL and you drive SolidCraft through its MCP server (from Claude Code, for example), open the designs from a local Windows drive, not from the repo.
+
+- **Why:** since SolidCraft 0.61.0, agents can't read or edit designs on network paths. To Windows, a WSL file is on the network path `\\wsl.localhost\...`, and a drive letter mapped onto it counts too.
+- **What you'd see:** the open tab is listed with `path: null`, and every command is refused as "outside the folders this caller may use".
+- **The preference doesn't help:** Preferences → Network locations only affects the app's own linked files, not agents.
+
+The fix is to work on a copy:
+
+1. Copy the `.sc` files to a folder on a local Windows drive and open them from there. Links between them are relative, so they keep working.
+2. Add that folder as an `--allow-path` in your `.mcp.json`.
+3. Before committing, copy the designs back with [hardware/cad/sync-cad.sh](hardware/cad/sync-cad.sh). Set `CAD_WORK_DIR` to your folder as a WSL path, for example `/mnt/c/cad/hexapotamaus`.
+   - The script copies one way only, Windows to repo.
+   - If a repo copy changed since the last sync (after a `git pull`, say), it stops rather than overwrite it.
+   - `--check` only reports what differs.
+
 ## Running the tests
 
 ```sh
