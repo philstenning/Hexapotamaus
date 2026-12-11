@@ -2,24 +2,25 @@
 
 Every file here is one part, already laid flat on its print face. Load it as it is; don't rotate it. Print the quantity shown for one leg. A whole robot needs six times as many.
 
-Exported from `hardware/cad/hexapotamaus.sc` on 2026-11-27 (hip clamp: 2026-11-28).
+Exported from `hardware/cad/hexapotamaus.sc` on 2026-11-27 (hip clamp: 2026-11-28; arm plates and cable clip: 2026-12-11).
 
 | File | Qty | Where it goes |
 | --- | --- | --- |
 | `Hip clamp.3mf` | 1 | U clamp round the MakerBeam: screws to the coxa bracket (Ø2.8 pilots), plus one M3 through its back wall into a T-slot nut |
 | `Bracket.3mf` | 3 | Grips the far end of each servo case: coxa, femur and tibia |
 | `Arm drive plate.3mf` | 2 | Coxa arm and femur arm: the plate on the servo's spline |
-| `Arm passive plate.3mf` | 2 | Coxa arm and femur arm: the plate on the servo's bottom boss. **Out of date:** the CAD now has a 2.6 × 3.0 cable clip slot between hub and arm base, off the centre line, and the P moved to the other side; re-export before printing |
+| `Arm passive plate.3mf` | 2 | Coxa arm and femur arm: the plate on the servo's bottom boss, with the cable clip slot |
 | `Arm base.3mf` | 2 | Coxa arm and femur arm: bolts to the joiner (Ø3.2 holes; the screws thread into the joiner) |
 | `Joiner.3mf` | 1 | The 90° turn between the coxa arm and the femur arm; carries two KW12 lever limit switches (re-exported 2026-12-04) |
 | `Limit switch holder.3mf` | ? (not in total) | Holds a KW12 lever limit switch (from `limitswitch-holder.sc`) |
 | `Tibia arm drive plate.3mf` | 1 | Long arm on the tibia servo's spline (sets the femur length) |
-| `Tibia arm passive plate.3mf` | 1 | Long arm on the tibia servo's bottom boss. **Out of date:** the CAD now has a 2.6 × 3.0 slot for the cable clip; re-export before printing |
+| `Tibia arm passive plate.3mf` | 1 | Long arm on the tibia servo's bottom boss, with the cable clip slot |
 | `Tibia arm base.3mf` | 1 | Bolts to the femur bracket (Ø2.8 pilots, plus a recess for an optional nut) |
 | `Tibia beam.3mf` | 1 | The tibia, from its bracket down to the foot |
-| **Total** | **15** | |
+| `Cable clip.3mf` | 3 | Open hook for the wires, one on each passive plate (coxa, femur, tibia); its peg snaps into the plate's slot. Lies flat; PETG preferred |
+| **Total** | **18** | |
 
-**Out of date (2026-12-11):** all four arm plates (`Arm drive plate`, `Arm passive plate`, `Tibia arm drive plate`, `Tibia arm passive plate`) need re-exporting. The hub holes were the wrong way round. The fit that works in practice is now the design: the drive hub has the 5.6 mm bore that grips the 6 mm spline, and a plain outer face. The passive hub has a 6.2 mm socket over the boss, and the pivot screw's head recess (Ø7.6) is in its outer face. Until you reprint, fit the old prints swapped: the plate with the head recess goes on the passive side.
+The hub holes changed on 2026-12-11, and all four arm plates were re-exported then. The drive plate's hub has a 5.6 mm bore that grips the 6 mm spline, and its outer face is plain. The passive plate's hub has a 6.2 mm socket over the boss, and the pivot screw head recess is in its outer face. Older prints have them the other way round: fit those swapped.
 
 The passive plates have a small **P** engraved on the face that is uppermost on the bed (next to the hub); the drive plates have no mark.
 
@@ -51,4 +52,4 @@ Don't print `Foot housing.3mf`, `Foot plunger.3mf` or `Foot tip.3mf` in this fol
 
 ## Cable clip
 
-The removable cable clip (`Cable clip` in `hexapotamaus.sc`) is an open hook, so wires with terminals slide in from the side: pull its free end off the plate. Its fixed leg snaps into a slot in each passive plate: the tibia arm passive plate and both arm passive plates (coxa and femur). **Qty 3 per leg.** It isn't exported yet. Print it lying flat on its outline, preferably in PETG.
+The removable cable clip (`Cable clip` in `hexapotamaus.sc`) is an open hook, so wires with terminals slide in from the side: pull its free end off the plate. Its fixed leg snaps into a slot in each passive plate: the tibia arm passive plate and both arm passive plates (coxa and femur). **Qty 3 per leg.** Exported as `Cable clip.3mf`, lying flat; PETG preferred.
