@@ -95,3 +95,14 @@ Next:
   - Every leg part was re-exported to `hardware/3d-parts/`. The print faces had been lost and are set again.
   - `hardware/3d-parts/print-list.md` lists the files and quantities for one leg.
   - The old foot 3MFs are marked "don't print".
+
+2026-12-04 to 12-11: foot v2, limit switches, cable clips, hub holes swapped.
+
+- **Foot v2** (`hexapotamaus-footv2.sc`, linked into `hexapotamaus.sc`): a slim 12 × 12 housing with no ears. Both tactile switches sit on one screwed bar (`Switch holder`). The spring cap is gone: the M3 cross screw is the spring stop.
+- **Limit switches:** KW12 lever switches linked from `limit-switch.sc`. Two sit in the Joiner and two in the Foot mount, in a holder (`Body21`, from `limitswitch-holder.sc`). They aren't in the protocol yet (only the two foot switch bits are), and issue 17 needs them.
+- **Cable clips:** an open hook with a split snap peg, one in a slot on each passive plate (coxa, femur, tibia). Three per leg, PETG preferred.
+- **Hub holes swapped** to the fit that works by hand: the drive plate takes a 5.6 mm bore on the 6 mm spline; the passive plate takes a 6.2 mm socket on the boss, with the pivot screw head recess.
+- The CAD is now edited from `F:\making\SolidCraft-Agent\hexapotamaus\cad\` and copied back with `hardware/cad/sync-cad.sh` (SolidCraft 0.61.0 blocks agent access on `\\wsl.localhost`).
+- Exports and `hardware/3d-parts/print-list.md` are up to date, except the limit switch holder's quantity.
+
+Still to do: real revolute joints and each joint's range (the limit switch positions follow from these).

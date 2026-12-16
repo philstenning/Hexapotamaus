@@ -1,6 +1,6 @@
 # 04 — Viewer tracer: three.js leg viewer fed live by the brain
 
-Status: ready-for-agent
+Status: done
 Type: AFK
 
 ## Parent

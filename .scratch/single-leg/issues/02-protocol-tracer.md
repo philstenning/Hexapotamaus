@@ -1,6 +1,6 @@
 # 02 — Protocol tracer: joint setpoints from the brain to the simulated leg
 
-Status: ready-for-agent
+Status: done
 Type: AFK
 
 ## Parent

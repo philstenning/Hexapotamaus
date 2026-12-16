@@ -1,6 +1,6 @@
 # 01 — Housekeeping and workspace scaffold
 
-Status: ready-for-agent
+Status: done
 Type: AFK
 
 ## Parent

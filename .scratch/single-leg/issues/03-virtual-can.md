@@ -1,6 +1,6 @@
 # 03 — Virtual CAN: brain and simulated leg over vcan0
 
-Status: ready-for-agent
+Status: done
 Type: AFK (one owner action: `sudo modprobe vcan` and creating the `vcan0` interface)
 
 ## Parent
