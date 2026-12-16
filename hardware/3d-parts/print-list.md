@@ -12,13 +12,13 @@ Exported from `hardware/cad/hexapotamaus.sc` on 2026-11-27 (hip clamp: 2026-11-2
 | `Arm passive plate.3mf` | 2 | Coxa arm and femur arm: the plate on the servo's bottom boss, with the cable clip slot |
 | `Arm base.3mf` | 2 | Coxa arm and femur arm: bolts to the joiner (Ø3.2 holes; the screws thread into the joiner) |
 | `Joiner.3mf` | 1 | The 90° turn between the coxa arm and the femur arm; carries two KW12 lever limit switches (re-exported 2026-12-04) |
-| `Limit switch holder.3mf` | ? (not in total) | Holds a KW12 lever limit switch (from `limitswitch-holder.sc`) |
+| `Limit switch holder.3mf` | 1 | Holds the Foot mount's KW12 lever limit switches (from `limitswitch-holder.sc`). The Joiner's switches need no holder |
 | `Tibia arm drive plate.3mf` | 1 | Long arm on the tibia servo's spline (sets the femur length) |
 | `Tibia arm passive plate.3mf` | 1 | Long arm on the tibia servo's bottom boss, with the cable clip slot |
 | `Tibia arm base.3mf` | 1 | Bolts to the femur bracket (Ø2.8 pilots, plus a recess for an optional nut) |
 | `Tibia beam.3mf` | 1 | The tibia, from its bracket down to the foot |
 | `Cable clip.3mf` | 3 | Open hook for the wires, one on each passive plate (coxa, femur, tibia); its peg snaps into the plate's slot. Lies flat; PETG preferred |
-| **Total** | **18** | |
+| **Total** | **19** | |
 
 The hub holes changed on 2026-12-11, and all four arm plates were re-exported then. The drive plate's hub has a 5.6 mm bore that grips the 6 mm spline, and its outer face is plain. The passive plate's hub has a 6.2 mm socket over the boss, and the pivot screw head recess is in its outer face. Older prints have them the other way round: fit those swapped.
 
