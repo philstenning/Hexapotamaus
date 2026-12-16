@@ -16,9 +16,8 @@ Exported from `hardware/cad/hexapotamaus.sc` on 2026-11-27 (hip clamp: 2026-11-2
 | `Tibia arm drive plate.3mf` | 1 | Long arm on the tibia servo's spline (sets the femur length) |
 | `Tibia arm passive plate.3mf` | 1 | Long arm on the tibia servo's bottom boss, with the cable clip slot |
 | `Tibia arm base.3mf` | 1 | Bolts to the femur bracket (Ø2.8 pilots, plus a recess for an optional nut) |
-| `Tibia beam.3mf` | 1 | The tibia, from its bracket down to the foot |
 | `Cable clip.3mf` | 3 | Open hook for the wires, one on each passive plate (coxa, femur, tibia); its peg snaps into the plate's slot. Lies flat; PETG preferred |
-| **Total** | **19** | |
+| **Total** | **18** | |
 
 The hub holes changed on 2026-12-11, and all four arm plates were re-exported then. The drive plate's hub has a 5.6 mm bore that grips the 6 mm spline, and its outer face is plain. The passive plate's hub has a 6.2 mm socket over the boss, and the pivot screw head recess is in its outer face. Older prints have them the other way round: fit those swapped.
 
@@ -48,7 +47,7 @@ Print the plunger and the housing lying flat on the bed, not upright. The layer 
 
 Material: PLA works for every foot part. The plunger is printed in PETG because it holds the screw thread going into it a little better.
 
-Don't print `Foot housing.3mf`, `Foot plunger.3mf` or `Foot tip.3mf` in this folder (not `foot/`). They are the old KW12 roller-switch foot.
+Don't print `Foot housing.3mf`, `Foot plunger.3mf`, `Foot tip.3mf` or `Tibia beam.3mf` in this folder (not `foot/`). They are the old KW12 roller-switch foot and the beam it hung from; the foot mount replaces the beam.
 
 ## Cable clip
 
